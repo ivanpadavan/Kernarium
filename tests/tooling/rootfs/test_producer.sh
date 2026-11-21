@@ -351,7 +351,7 @@ printf "%s\n" "$root" "$output"'
 
 # Each producer of a systemd root that carries D-Bus resets its machine ID.
 # The Steam image instead links /etc/machine-id to its persistent disk.
-for producer in starter/build-all.sh x86_64-desktop/build.sh; do
+for producer in starter/products/debian-base.sh x86_64-desktop/build.sh; do
 	grep -qx '[[:space:]]*producer_reset_machine_id "$root"' \
 		"$ROOT_DIR/tools/rootfs/$producer" ||
 		fail "$producer does not reset its machine ID"

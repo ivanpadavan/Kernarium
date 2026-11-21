@@ -65,11 +65,8 @@ class DesktopImageTests(unittest.TestCase):
                     re.fullmatch(r"(zstd,level=\d+|lz4hc)", entry["compression"])
                 )
 
-    def test_kernarium_defaults_to_the_accepted_kde_image(self) -> None:
-        descriptor = json.loads(
-            (DESKTOP / "images.json").read_text(encoding="utf-8")
-        )
-        accepted = descriptor["images"]["kde"]["accepted"]["file"]
+    def test_kernarium_defaults_to_the_persistent_phosh_image(self) -> None:
+        accepted = "debian-13-phosh.img"
         kernarium = DESKTOP.parents[2] / "Kernarium"
         source = (kernarium / "Kernarium/EmulatorConfiguration.swift").read_text(
             encoding="utf-8"
@@ -82,7 +79,7 @@ class DesktopImageTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertEqual(
-            set(re.findall(r'rootfsFilename == "(kde-[^"]*)"', tests)),
+            set(re.findall(r'rootfsFilename == "(debian-13-phosh[^"]*)"', tests)),
             {accepted},
         )
         self.assertIn(
