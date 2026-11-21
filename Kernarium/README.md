@@ -57,7 +57,8 @@ one. The defaults for a new launch are in
 The JIT setting asks the runtime to prepare executable memory before boot,
 using the run's guest memory and vCPU count. A ready result selects the JIT;
 an unavailable or failed preparation selects gadgets and reports the reason in
-Settings. Device preparation uses the existing servicing-debugger protocol;
+Settings. Device preparation uses existing process JIT permission or the
+servicing-debugger protocol;
 the Simulator reports that this JIT route is unavailable.
 
 ## Memory
@@ -170,7 +171,7 @@ For legacy EROFS and sealed ext4 images, the parameters mount the image
 read-only on `ubd0` beneath a disposable ext4 overlay on `ubd1`.
 `/init` switches into the image's own `/sbin/init`. **Start graphical desktop**
 in Settings selects `graphical.target` or `multi-user.target` on the next
-launch, keeping the same disk. Runtime API 47 appends `linux_console_boot`:
+launch, keeping the same disk. Runtime API 58 appends `linux_console_boot`:
 zero selects the desktop and one the console. Older, shorter boot requests
 keep the desktop default; Android ignores this field.
 

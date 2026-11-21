@@ -16,9 +16,9 @@ struct GuestJITTests {
             var request = kernarium_runtime_boot()
             let choice = GuestJITChoice(enabled: true, answer: answer)
             choice.apply(to: &request)
-            #expect(request.use_jit == (answer == KERNARIUM_RUNTIME_JIT_READY ? 1 : 0))
+            #expect(request.use_jit == UInt32(answer == KERNARIUM_RUNTIME_JIT_READY ? KERNARIUM_RUNTIME_ENGINE_JIT : KERNARIUM_RUNTIME_ENGINE_GADGETS))
             GuestJITChoice(enabled: false, answer: answer).apply(to: &request)
-            #expect(request.use_jit == 0)
+            #expect(request.use_jit == UInt32(KERNARIUM_RUNTIME_ENGINE_GADGETS))
         }
     }
 
