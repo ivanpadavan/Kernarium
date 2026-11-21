@@ -12,8 +12,8 @@
  * the end of the table; 54 adds set_background_qos at the end of the table;
  * 55 adds set_audio_media_paused at the end of the table; 56 adds
  * read_gpu_waiters at the end of the table; 57 adds set_audio_cushion and
- * audio_cushion_command at the end of the table. */
-#define KERNARIUM_RUNTIME_API_VERSION 57U
+ * audio_cushion_command at the end of the table; 58 adds linux_console_boot. */
+#define KERNARIUM_RUNTIME_API_VERSION 58U
 
 #if defined(__OBJC__)
 @class MTKView;
@@ -116,7 +116,8 @@ enum {
     KERNARIUM_RUNTIME_ANDROID_CAMERA_LIVE = 1,
 };
 
-/* A boot request. Linux guests supply rootfs_path and overlay_path. Android
+/* A boot request. Linux guests supply rootfs_path and, for legacy images,
+ * overlay_path; writable GPT .img disks need no overlay. Android
  * guests supply the release directory (guest/system.img, the read-only system
  * disk; guest/partition-layout.json; boot/kernel-command-line.txt), the path of
  * the instance's writable data disk, and the desired boot mode. The runtime
@@ -288,6 +289,10 @@ typedef struct kernarium_runtime_boot {
     uint32_t android_root;
     uint32_t android_safe_mode;
     const char* android_display_edges;
+    /* Runtime API 58: 0 starts graphical.target, 1 multi-user.target.
+     * Linux .img paths are writable GPT disks rooted at /dev/ubda1 and need
+     * no overlay_path. Their contents survive subsequent launches. */
+    uint32_t linux_console_boot;
 } kernarium_runtime_boot;
 
 /* The value of kernarium_runtime_boot.use_jit. */
