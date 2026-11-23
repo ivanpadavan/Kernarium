@@ -1217,6 +1217,23 @@ class EntryTableTests(unittest.TestCase):
                                          count, **RELEASE)
             release_artifact.check_blob_layout(blob)
 
+    def test_executable_windows_keep_the_diagnostic_options_separate(self) -> None:
+        import release_artifact
+        for count, runs, tags in ((False, False, False), (True, True, False),
+                                  (True, False, True)):
+            with self.subTest(count=count, runs=runs, tags=tags):
+                units = [rewrite.build_unit(
+                    (index, f"/node@{index}", str(self.path), count, runs, tags),
+                    executable_window=(begin, begin + 4096, True))
+                    for index, begin in enumerate((0x1000, 0x2000))]
+                self.assertEqual([unit["table_base"] for unit in units],
+                                 [0x1000, 0x2000])
+                self.assertGreater(sum(unit["stats"]["inlined"] for unit in units), 0)
+                self.assertEqual(units[0]["sha256"], units[1]["sha256"])
+                blob, _ = rewrite.build_blob(units, self.layout, "node-windows",
+                                             count, **RELEASE)
+                release_artifact.check_blob_layout(blob)
+
     @staticmethod
     def entries(unit: dict) -> dict[int, int]:
         at, words = unit["table_at"], unit["table_words"]
