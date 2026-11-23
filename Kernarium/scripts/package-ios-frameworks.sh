@@ -448,14 +448,17 @@ for framework in $RUNTIME_FRAMEWORKS; do
 done
 for framework in $AOT_FRAMEWORKS; do
 	install_privacy_manifest "$framework" "$framework"
-	# Its build signs the bundle (darwin/cpu/arm64/aot), and strip renews only
-	# a linker's signature: sign each stripped slice again, with the manifest
-	# in the seal, or a build without code signing embeds a binary whose pages
-	# dyld refuses. Xcode signs it again for a device build or an archive.
-	for slice_framework in "$STAGE/$framework.xcframework"/*/"$framework.framework"; do
-		"$CODESIGN" --force --sign - "$slice_framework" ||
-			fail "could not sign the stripped $slice_framework"
-	done
+	if [ "$(uname -s)" = Darwin ]; then
+		# Its build signs the bundle (darwin/cpu/arm64/aot), and strip renews only
+		# a linker's signature: sign each stripped slice again, with the manifest
+		# in the seal, or a build without code signing embeds a binary whose pages
+		# dyld refuses. Xcode signs it again for a device build or an archive.
+		for slice_framework in "$STAGE/$framework.xcframework"/*/"$framework.framework"; do
+			"$CODESIGN" --force --sign - "$slice_framework" ||
+				fail "could not sign the stripped $slice_framework"
+			"$CODESIGN" --verify --strict "$slice_framework"
+		done
+	fi
 done
 for framework in $GPU_FRAMEWORKS; do
 	[ ! -d "$STAGE/$framework.xcframework" ] ||
