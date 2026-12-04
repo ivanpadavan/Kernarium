@@ -252,6 +252,11 @@ AR=$($XCRUN --sdk "$SDK_NAME" --find ar)
 NM=$($XCRUN --sdk "$SDK_NAME" --find nm)
 RANLIB=$($XCRUN --sdk "$SDK_NAME" --find ranlib)
 STRIP=$($XCRUN --sdk "$SDK_NAME" --find strip)
+if [ "$PLATFORM" != ios-simulator ]; then
+	# Fail before creating the isolated build: current Xcode installs Metal separately.
+	"$XCRUN" --sdk "$SDK_NAME" metal --version >/dev/null || \
+		fail "Metal Toolchain is required; install the Xcode Metal component first"
+fi
 
 # The build machine toolchain. On a native macOS build it is the same one; a
 # cross build additionally compiles Mesa's helper tools and the Venus protocol
