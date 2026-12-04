@@ -21,6 +21,7 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 | `macos` | `build.sh` |
 | `apple-gpu-vulkan-experiment` | `build-apple-gpu.sh --platform macos\|ios\|ios-simulator` |
 | `ios-network` | `build-ios-network.sh --platform ios\|ios-simulator` |
+| `ios-bridge` | `build-ios-bridge.py --platform macos\|ios\|ios-simulator` |
 | `kernel-host-tools` | `build-kernel-host-tools.sh`, after `prepare.sh --archive-manifest kernel-host-tools/archives.tsv` |
 | `x86-conformance` | none: prepared only |
 | `andarium-accessibility` | none: prepared only |
@@ -39,6 +40,11 @@ script below; per-platform contracts are under [`platforms/`](platforms).
   packaging requires them, so rebuild an older prefix without symbols before
   archiving an application.
 - `ios-network`: the iOS GLib/libslirp network closure.
+- `ios-bridge`: static Cap'n Proto libraries and native schema tools for the
+  build host, and NativeScript with V8 in lite mode for the iOS products.
+  The prefix carries the pinned SDK metadata. NativeScript's maintained
+  [series](patches/nativescript-ios/series.tsv) owns the embedded script
+  entry point's V8 context and exception delivery.
 - `kernel-host-tools`: pahole and the static libelf the Darwin kernel build
   uses for BTF, at `.build/dependencies/kernel-host-tools`; patch-managed
   Darwin ports that run only on the build host.

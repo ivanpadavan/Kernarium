@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# V8 release v8-14.9.207.39-7, published SHA256SUMS.
+name	url	sha256
+v8-14.9.207.39-ios-arm64-device.tar.gz	https://github.com/NativeScript/v8-buildscripts/releases/download/v8-14.9.207.39-7/v8-14.9.207.39-ios-arm64-device.tar.gz	1ab69f47e80fbe57832895e0a92bb7cb3ae76c1301b2d6845190a3bf72619045
+v8-14.9.207.39-ios-arm64-simulator.tar.gz	https://github.com/NativeScript/v8-buildscripts/releases/download/v8-14.9.207.39-7/v8-14.9.207.39-ios-arm64-simulator.tar.gz	fdad2af000733cbf0e5d4fc07458bb0c75d3579a181b556e91548f4be84a5986
+v8-14.9.207.39-src-headers.tar.gz	https://github.com/NativeScript/v8-buildscripts/releases/download/v8-14.9.207.39-7/v8-14.9.207.39-src-headers.tar.gz	29159f05f6458e40c2f2be63a32dd9f50a2f397d81d3fd11203c277772c326f9
