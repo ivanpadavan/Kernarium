@@ -69,6 +69,8 @@ def main():
             time.sleep(0.25)
         launch = []
         if args.rpc_image:
+            run("xcrun", "simctl", "privacy", identifier, "grant", "calendar",
+                "org.example.kernarium.bridge-probe")
             root = Path(__file__).resolve().parents[3]
             container = run("docker", "run", "--detach", "--platform", "linux/arm64",
                 "--publish", "127.0.0.1::31338", "--mount", f"type=bind,src={root},dst=/workspace,readonly",

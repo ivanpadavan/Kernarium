@@ -84,6 +84,29 @@
       await rejects(() => object.echo('late'), error => /released|closed/.test(error.message));
     } finally { ios.close(); }
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { run, disconnect };
-  else root.KernariumBridgeCases = { run, disconnect };
+  async function calendar(connect, source, specification) {
+    const ios = await connect();
+    try {
+      const object = await ios.createFile(source);
+      await rejects(() => object.events(0, 0), error => error.name === 'RangeError');
+      await rejects(() => object.day(2030, 2, 31), error => error.name === 'RangeError');
+      const zone = await object.timeZone();
+      check(new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone === 'UTC',
+        `The fixture timezone was not applied: ${zone}`);
+      const remote = await object.day(2030, 1, 1);
+      const snapshot = await ios.copy(remote);
+      await ios.release(remote);
+      const events = snapshot.filter(event => event.calendar === 'Kernarium Fixture');
+      check(events.length === specification.events.length, 'EventKit fixture event count');
+      for (let index = 0; index < events.length; index++) {
+        check(typeof events[index].id === 'string' && events[index].id.length > 0, 'EventKit identifier');
+        for (const [key, value] of Object.entries(specification.events[index])) {
+          check(Object.is(events[index][key], value), `EventKit ${key}: ${events[index][key]}`);
+        }
+      }
+    } finally { ios.close(); }
+  }
+  const api = { run, disconnect, calendar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.KernariumBridgeCases = api;
 })(globalThis);

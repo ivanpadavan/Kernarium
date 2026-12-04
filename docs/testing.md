@@ -106,6 +106,9 @@ Python 3.13, `python3-dbus-fast`, `dbus-run-session`, Node.js, npm and GJS; the
 test installs the pinned Python and Node inputs offline from the prepared
 dependency cache. Both guest SDKs call the real NativeScript host through
 D-Bus and Cap'n Proto, including concurrent and reentrant callbacks. The
+calendar example reads synthetic EventKit events, including all-day records,
+native identifiers and date fields; its isolated Simulator owns their creation
+and removal. The
 fixture uses TCP in place of vsock and does not boot UML.
 
 The full sanitizer suites are separate (`macos-unit-asan-ubsan` with

@@ -10,6 +10,7 @@
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>MinimumOSVersion</key><string>26.0</string>
     <key>LSRequiresIPhoneOS</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Test the guest calendar against synthetic Simulator events.</string>
     <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
     <key>UIApplicationSceneManifest</key><dict>
         <key>UIApplicationSupportsMultipleScenes</key><false/>

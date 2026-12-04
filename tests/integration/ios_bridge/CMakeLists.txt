@@ -5,11 +5,12 @@ if(NOT UML_APPLE_PLATFORM STREQUAL "ios-simulator" OR NOT TARGET KernariumNative
 endif()
 set(_bridge_runtime "${PROJECT_SOURCE_DIR}/tools/ios-bridge/runtime")
 set(_bridge_resources "${_bridge_runtime}/objects.js" "${_bridge_runtime}/native-host.js"
+    "${CMAKE_CURRENT_SOURCE_DIR}/calendar-fixture.json"
     "${UML_IOS_BRIDGE_METADATA_BINARY}")
 set_source_files_properties("${UML_IOS_BRIDGE_METADATA_BINARY}" PROPERTIES GENERATED TRUE)
 set_source_files_properties(${_bridge_resources} PROPERTIES
     MACOSX_PACKAGE_LOCATION "Resources/bridge")
-add_executable(KernariumBridgeProbe MACOSX_BUNDLE Probe.mm ${_bridge_resources})
+add_executable(KernariumBridgeProbe MACOSX_BUNDLE Probe.mm CalendarFixture.mm ${_bridge_resources})
 uml_declare_architecture_target(KernariumBridgeProbe app)
 target_link_libraries(KernariumBridgeProbe PRIVATE KernariumNativeScriptHost)
 set_target_properties(KernariumBridgeProbe PROPERTIES

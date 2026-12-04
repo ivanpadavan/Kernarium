@@ -31,7 +31,7 @@ XML = """<node>
 
 
 def failure(error):
-    return json.dumps({"error": {"name": type(error).__name__, "message": str(error),
+    return json.dumps({"error": {"name": type(error).__name__, "message": str(error) or type(error).__name__,
                                  "stack": "".join(traceback.format_exception(error))}})
 
 
@@ -160,8 +160,9 @@ class Agent:
         except asyncio.CancelledError:
             await session.close("The guest application disconnected")
         except Exception as error:
-            await session.close(str(error))
-            await self.bus.send(Message.new_error(message, NAME + ".Unavailable", str(error)))
+            reason = str(error) or "The iOS host did not open a bridge context in time"
+            await session.close(reason)
+            await self.bus.send(Message.new_error(message, NAME + ".Unavailable", reason))
         finally:
             session.pending.discard(asyncio.current_task())
 

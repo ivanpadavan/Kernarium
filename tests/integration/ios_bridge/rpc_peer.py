@@ -19,7 +19,7 @@ guest_root = Path(temporary.name)
 (guest_root / "usr/bin").mkdir(parents=True)
 (guest_root / "usr/bin/python3.13").symlink_to("/usr/bin/python3.13")
 subprocess.run(["python3", str(ROOT / "tools/ios-bridge/install-guest.py"),
-                "--root", str(guest_root)], stdin=subprocess.DEVNULL, check=True, timeout=150)
+                "--root", str(guest_root), "--calendar"], stdin=subprocess.DEVNULL, check=True, timeout=150)
 prefix = guest_root / "usr/local/share/kernarium/ios-bridge"
 sys.path.insert(0, str(guest_root / "usr/local/lib/python3.13/dist-packages"))
 import capnp
@@ -30,6 +30,7 @@ agent_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent_module)
 
 os.environ["KERNARIUM_BRIDGE_TEST_PREFIX"] = str(prefix)
+os.environ["KERNARIUM_CALENDAR_FIXTURE"] = str(Path(__file__).with_name("calendar-fixture.json"))
 
 
 async def main():

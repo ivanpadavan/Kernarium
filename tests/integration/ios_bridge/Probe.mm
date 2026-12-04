@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "NativeScriptHost.h"
 #import "BridgeConnection.h"
+#import "CalendarFixture.h"
 #import <UIKit/UIKit.h>
 #include <arpa/inet.h>
 #include <cstdio>
@@ -69,6 +70,7 @@ void fail(NSString *message) {
 @implementation KernariumBridgeProbe {
     ProbeHost *_host;
     KernariumBridgeConnection *_connection;
+    KernariumCalendarFixture *_calendarFixture;
     NSArray<NSDictionary *> *_cases;
     uint64_t _context;
 }
@@ -93,6 +95,9 @@ void fail(NSString *message) {
         if (rpc + 1 >= arguments.count) fail(@"Missing test RPC port");
         const NSInteger port = arguments[rpc + 1].integerValue;
         if (port <= 0 || port > 65535) fail(@"Invalid test RPC port");
+        _calendarFixture = [KernariumCalendarFixture new];
+        if (![_calendarFixture prepare:[resources URLByAppendingPathComponent:@"calendar-fixture.json"] error:&error])
+            fail(error.localizedDescription);
         // Only this test fixture uses TCP. Production consumes the runtime's
         // connected vsock descriptor through the same connection adapter.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -112,6 +117,8 @@ void fail(NSString *message) {
                         if (failure) fail(failure.localizedDescription);
                         dispatch_async(dispatch_get_main_queue(), ^{
                             if (_host.activeContexts) fail(@"Native contexts survived the RPC disconnect");
+                            NSError *error = nil;
+                            if (![_calendarFixture remove:&error]) fail(error.localizedDescription);
                             std::puts("IOS_BRIDGE_RPC_OK");
                             std::fflush(stdout);
                             std::exit(0);

@@ -17,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--cache", type=Path, default=repository / ".build/dependency-cache")
+    parser.add_argument("--calendar", action="store_true", help="Include the GTK calendar and its desktop entry")
     args = parser.parse_args()
     root = args.root.resolve(strict=True)
     if not (root / "usr/bin/python3.13").is_file():
@@ -50,6 +51,8 @@ def main():
         for name in ("runtime", "guest", "schema"):
             shutil.copytree(repository / "tools/ios-bridge" / name, prefix / name,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        if args.calendar:
+            shutil.copytree(repository / "tools/ios-bridge/examples/calendar", prefix / "examples/calendar")
         shutil.copytree(stage / "node_modules", prefix / "node_modules")
         for name in ("package.json", "package-lock.json"):
             shutil.copyfile(inputs / name, prefix / name)
@@ -59,6 +62,10 @@ def main():
     unit = root / "usr/lib/systemd/user/kernarium-ios-bridge.service"
     unit.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(prefix / "guest" / unit.name, unit)
+    if args.calendar:
+        desktop = root / "usr/share/applications/org.linux-um-darwin.Calendar.desktop"
+        desktop.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(prefix / "examples/calendar" / desktop.name, desktop)
     print("Installed the guest agent and SDKs")
 
 
