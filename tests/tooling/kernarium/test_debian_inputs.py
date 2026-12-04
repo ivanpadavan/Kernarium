@@ -59,6 +59,19 @@ class IndependentInputs(unittest.TestCase):
         self.assertFalse(result['kernel'])
         self.assertFalse(result['boot_base'])
 
+    def test_guest_calendar_module_changes_only_the_phosh_image(self):
+        result, first, last = self.change('tools/ios-bridge/examples/calendar/calendar.ios.js', b'new calendar query')
+        self.assertEqual(result['images'], ['phosh'])
+        self.assertFalse(result['app'])
+        for key in ('debian-base', 'minimal', 'kernel', 'boot-base'):
+            self.assertEqual(first[key], last[key], key)
+
+    def test_shared_object_runtime_changes_the_host_and_guest(self):
+        result, _, _ = self.change('tools/ios-bridge/runtime/objects.js', b'new object encoding')
+        self.assertTrue(result['app'])
+        self.assertEqual(result['images'], ['phosh'])
+        self.assertFalse(result['kernel'])
+
     def test_phosh_display_service_preserves_the_package_base_and_minimal(self):
         result, first, last = self.change('tools/rootfs/starter/products/debian-phosh/kernarium-display-session.py', b'display operation')
         self.assertEqual(result['images'], ['phosh'])
@@ -78,6 +91,13 @@ class IndependentInputs(unittest.TestCase):
         self.assertEqual(result['images'], [])
         self.assertEqual(first['gpu-ios-simulator'], last['gpu-ios-simulator'])
         self.assertNotEqual(first['network-ios-simulator'], last['network-ios-simulator'])
+
+    def test_native_bridge_recipe_selects_the_application_and_preserves_images(self):
+        result, first, last = self.change('dependencies/build-ios-bridge.py', b'new native runtime recipe')
+        self.assertTrue(result['app'])
+        self.assertEqual(result['images'], [])
+        self.assertNotEqual(first['bridge-ios'], last['bridge-ios'])
+        self.assertEqual(first['network-ios'], last['network-ios'])
 
     def test_patch_message_or_order_without_tree_change_preserves_products(self):
         result, _, _ = self.change('dependencies/patches/slirp/series.tsv', b'tree\tsource-tree\ntopic\trenamed\n')

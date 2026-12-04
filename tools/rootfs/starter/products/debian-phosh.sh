@@ -14,6 +14,18 @@ build_debian_phosh()
 		gnome-settings-daemon-common squeekboard \
 		libgl1-mesa-dri libegl-mesa0 sudo openssh-server procps wl-clipboard gnome-console \
 		libglib2.0-bin dconf-cli at-spi2-core polkitd librsvg2-common wlr-randr mount libstdc++6
+	if [ -n "${KERNARIUM_IOS_BRIDGE_CACHE:-}" ]; then
+		as_root chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive \
+			apt-get install -y --no-install-recommends gjs gir1.2-gtk-4.0 python3-dbus-fast
+		as_root python3 "$SCRIPT_DIR/../../ios-bridge/install-guest.py" \
+			--root "$root" --cache "$KERNARIUM_IOS_BRIDGE_CACHE" --calendar
+		write_root_file "$root/etc/systemd/user/kernarium-ios-bridge.service.d/owner.conf" 0644 <<'EOF'
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+ConditionUser=debian
+EOF
+		as_root systemctl --root="$root" --global enable kernarium-ios-bridge.service
+	fi
 	as_root test -x "$root/usr/bin/phosh-session"
 	as_root test -x "$root/usr/sbin/agreety"
 	as_root chroot "$root" useradd --create-home --uid 1000 --shell /bin/bash debian
