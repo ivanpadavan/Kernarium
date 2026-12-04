@@ -620,11 +620,12 @@ def scan_all(
 
     ordered = sorted(names, key=size, reverse=True)
     identity = subprocess.run(
-        ["git", "-C", str(root), "config", "--get", "user.email"],
+        ["git", "-C", str(root), "var", "GIT_AUTHOR_IDENT"],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         text=True, timeout=10, check=False,
     )
-    own_address = identity.stdout.strip().casefold() if identity.returncode == 0 else ""
+    address = ADDRESS.search(identity.stdout) if identity.returncode == 0 else None
+    own_address = address.group(0).casefold() if address else ""
     workers = min(MAXIMUM_WORKERS, os.cpu_count() or 1)
     if workers > 1 and len(ordered) > 64:
         try:
