@@ -91,7 +91,7 @@ nonisolated enum BundledPhosh {
         var rawBytes: UInt64 = 0
         var compressedBytes: UInt64 = 0
         var ended = false
-        while let chunk = try input.read(upToCount: capacity), !chunk.isEmpty {
+        while let chunk = try autoreleasepool(invoking: { try input.read(upToCount: capacity) }), !chunk.isEmpty {
             try Task.checkCancellation()
             guard !ended else { throw Failure(message: "The bundled Phosh image has trailing data.") }
             compressedBytes += UInt64(chunk.count)
