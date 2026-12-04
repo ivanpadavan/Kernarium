@@ -20,7 +20,7 @@ function service() {
     const client = await connect();
     if (closed) { client.close(); throw new Error('Calendar closed'); }
     ios = client;
-    const source = Gio.File.new_for_uri(new URL('./calendar.ios.js', import.meta.url).href);
+    const source = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('calendar.ios.js');
     calendar = await client.createFile(source.get_path());
     if (closed) { client.close(); throw new Error('Calendar closed'); }
     return { client, object: calendar, timeZone: await calendar.timeZone() };
