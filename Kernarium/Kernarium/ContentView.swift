@@ -1025,6 +1025,7 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
     @Published private(set) var jitPreparing = false
     @Published private(set) var jitStatus: String?
     private var skipsDiskGrowth = false
+    private var iosBridge: IOSBridgeSession?
     private var restartIndicator = GuestRestartIndicator()
     /// The name the running guest's own settings are stored under.
     private(set) var runningGuestName: String?
@@ -1221,6 +1222,10 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
         }
         runMemoryMiB = configuration.guestMemoryMiB
         let stop = runBegan()
+        if !runningGuestIsAndroid {
+            iosBridge = IOSBridgeSession.shared
+            iosBridge?.start()
+        }
         let size = GuestInputCoordinateSpace.boundedDisplaySize(
             geometry.pixelSize
         )
@@ -1359,6 +1364,8 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
     }
 
     func finished(result: Int32) {
+        iosBridge?.stop()
+        iosBridge = nil
         runStop = nil
         space?().runEnded()
         stopThermalObservation()

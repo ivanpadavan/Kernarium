@@ -130,9 +130,10 @@ application reopens that file on every launch and never recreates it. Keep a
 backup of the disk before replacing or deleting the application or its data. A name the
 settings already store is kept, and every image in Documents stays selectable.
 An application carrying `EmbeddedPhosh.bundle` installs its verified, compressed
-Phosh disk into Documents at the first launch. Installation is atomic and
-never replaces an existing disk. `scripts/stage-embedded-phosh.py` stages that
+Phosh disk into Documents when the selected default disk is absent. Installation
+is atomic and never replaces an existing disk. `scripts/stage-embedded-phosh.py` stages that
 resource from a starter release whose iOS bridge installation passed its audit.
+
 An Android guest is a `.kern` bundle directory in Documents; the
 [Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles)
 owns its layout. A bundle holds the release's read-only system disk and the
@@ -186,6 +187,16 @@ device groups, getty and display-manager policy, network and resolver belong
 to the image. The KDE, Phrog and postmarketOS images Kernarium boots carry
 that setup ([`tools/rootfs/desktop`](../tools/rootfs/desktop/README.md)); the
 unified `rootfs.erofs` carries none of it and boots to its own defaults.
+
+## Native iOS APIs
+
+For Linux runs, the application connects the
+[native API framework](../GuestHost/NativeBridge/README.md) through the runtime's
+vsock connector. NativeScript starts after the guest service becomes available
+and owns one host per process; disconnection closes the run's remote contexts.
+The calendar in Phosh requests EventKit access when opened. Package the native
+host and SDK resources with `scripts/package-ios-bridge.py --sdk device` before
+building the application.
 
 ## Debian CI and installation
 

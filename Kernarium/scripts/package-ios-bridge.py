@@ -25,7 +25,7 @@ def main() -> None:
     args = parser.parse_args()
     if len(set(args.sdk)) != len(args.sdk):
         parser.error("each SDK may be selected once")
-    output = ROOT / ".build/kernarium-xcframeworks/KernariumNativeBridge.xcframework"
+    output = ROOT / ".build/ios-bridge/KernariumNativeBridge.xcframework"
     resources = ROOT / "Kernarium/Kernarium/KernariumNativeBridgeResources.bundle"
     if output.exists() or resources.exists():
         parser.error("remove the previous generated bridge framework and resource bundle before packaging")
