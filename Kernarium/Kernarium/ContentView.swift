@@ -8,6 +8,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var serialConsole = SerialConsoleController()
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var clipboard = GuestClipboard()
     @ObservedObject private var externalDisplay = GuestExternalDisplay.shared
     @ObservedObject private var displayConfiguration = GuestDisplayConfiguration.shared
@@ -41,6 +42,7 @@ struct ContentView: View {
                     keyboardVisible: $framebufferKeyboardVisible,
                     scale: EmulatorLauncher.shared.displayScale,
                     textModifierCodes: Set(heldModifiers.map(\.rawValue)),
+                    pasteText: clipboardEnabled ? { await clipboard.paste($0, changeCount: $1) } : nil,
                     pixelSizeOverride: externalDisplay.external?.pixelSize
                 ) { view, geometry in
                     EmulatorLauncher.shared.start(view: view, geometry: geometry)
@@ -155,12 +157,20 @@ struct ContentView: View {
             EmulatorSettingsView()
         }
         .alert("Clipboard", isPresented: Binding(
-            get: { clipboard.message != nil },
-            set: { if !$0 { clipboard.message = nil } }
+            get: { clipboard.error != nil },
+            set: { if !$0 { clipboard.error = nil } }
         )) {
-            Button("OK") { clipboard.message = nil }
+            Button("OK") { clipboard.error = nil }
         } message: {
-            Text(clipboard.message ?? "")
+            Text(clipboard.error ?? "")
+        }
+        .task(id: clipboardEnabled) {
+            if clipboardEnabled { await clipboard.run() }
+            else { clipboard.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            guard clipboardEnabled else { return }
+            Task { await clipboard.synchronize() }
         }
         .onAppear {
             serialConsole.startObserving()
@@ -178,6 +188,7 @@ struct ContentView: View {
             )
         }
         .onDisappear {
+            clipboard.stop()
             releaseModifiers()
             serialConsole.stopObserving()
             GuestPersistence.shared.stopObserving()
@@ -238,7 +249,6 @@ struct ContentView: View {
             displayModeButton
             keyboardButton
             if guestViewMode == .framebuffer {
-                clipboardButton
                 specialKeysRow
             }
         }
@@ -334,23 +344,9 @@ struct ContentView: View {
         }
     }
 
-    private var clipboardButton: some View {
-        Menu {
-            Button("iPhone → Debian", systemImage: "arrow.down.doc") {
-                Task { await clipboard.phoneToGuest() }
-            }
-            .accessibilityIdentifier("clipboardPhoneToGuest")
-            Button("Debian → iPhone", systemImage: "arrow.up.doc") {
-                Task { await clipboard.guestToPhone() }
-            }
-            .accessibilityIdentifier("clipboardGuestToPhone")
-        } label: {
-            floatingIcon(systemName: "doc.on.clipboard")
-        }
-        .glassEffect(.regular.interactive(), in: .circle)
-        .disabled(clipboard.busy)
-        .accessibilityLabel("Clipboard")
-        .accessibilityIdentifier("clipboardButton")
+    private var clipboardEnabled: Bool {
+        scenePhase == .active && launcher.phase == .running &&
+            launcher.runningGuestName?.hasSuffix(".kern") == false
     }
 
     private func toggleModifier(_ modifier: GuestModifier) {

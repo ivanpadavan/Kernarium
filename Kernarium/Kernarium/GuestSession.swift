@@ -9,6 +9,8 @@ nonisolated struct GuestSessionRequest: Codable, Sendable {
     var version = 1
     let operation: String
     var text: String?
+    var revision: String?
+    var waitMilliseconds: Int?
     var rows: Int?
     var columns: Int?
     var width: Int?
@@ -21,6 +23,8 @@ nonisolated struct GuestSessionReply: Codable, Sendable {
     let ok: Bool
     var error: String?
     var text: String?
+    var revision: String?
+    var applied: Bool?
     var rows: Int?
     var columns: Int?
     var width: Int?
@@ -116,45 +120,6 @@ nonisolated enum GuestSession {
             throw GuestSessionError.message(reply.error ?? "The guest session request failed.")
         }
         return reply
-    }
-}
-
-@MainActor
-final class GuestClipboard: ObservableObject {
-    @Published private(set) var busy = false
-    @Published var message: String?
-    private let exchange: @Sendable (GuestSessionRequest) async throws -> GuestSessionReply
-
-    init(exchange: @escaping @Sendable (GuestSessionRequest) async throws -> GuestSessionReply = GuestSession.request) {
-        self.exchange = exchange
-    }
-
-    func phoneToGuest() async {
-        guard !busy else { return }
-        guard let text = UIPasteboard.general.string else {
-            message = "The iPhone clipboard contains no text."
-            return
-        }
-        busy = true
-        defer { busy = false }
-        do {
-            _ = try await exchange(GuestSessionRequest(operation: "clipboard-write", text: text))
-            message = "Text copied to the Debian clipboard."
-        } catch { message = error.localizedDescription }
-    }
-
-    func guestToPhone() async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            let reply = try await exchange(GuestSessionRequest(operation: "clipboard-read"))
-            guard let text = reply.text else {
-                throw GuestSessionError.message("The guest returned no clipboard text.")
-            }
-            UIPasteboard.general.string = text
-            message = "Text copied to the iPhone clipboard."
-        } catch { message = error.localizedDescription }
     }
 }
 

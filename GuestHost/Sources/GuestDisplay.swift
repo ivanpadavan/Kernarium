@@ -59,6 +59,8 @@ struct GuestDisplayView: UIViewControllerRepresentable {
     var hardwareFocus = false
     /// Physical Linux modifiers held by Kernarium's graphical key panel.
     var textModifierCodes: Set<UInt16> = []
+    /// A native Paste action publishes text before the guest receives its key.
+    var pasteText: (@MainActor (String, Int) async -> Bool)?
     /// A host-selected external resolution; touch mapping still uses this view's viewport.
     var pixelSizeOverride: CGSize?
     /// Told of each contact sent to the guest's touchscreen: its slot, and
@@ -85,6 +87,7 @@ struct GuestDisplayView: UIViewControllerRepresentable {
         view.isMultipleTouchEnabled = true
         view.hardwareInput = hardwareInput
         (view as? TextGuestMetalView)?.heldModifierCodes = textModifierCodes
+        (view as? TextGuestMetalView)?.pasteText = pasteText
         view.applyAccessibility(accessibility)
         return GuestDisplayViewController(metalView: view)
     }
@@ -100,6 +103,7 @@ struct GuestDisplayView: UIViewControllerRepresentable {
         view.pixelSizeOverride = pixelSizeOverride
         view.hardwareInput = hardwareInput
         (view as? TextGuestMetalView)?.heldModifierCodes = textModifierCodes
+        (view as? TextGuestMetalView)?.pasteText = pasteText
         view.applyAccessibility(accessibility)
         if let keyboardVisible {
             view.setKeyboardVisible(keyboardVisible.wrappedValue)
@@ -765,6 +769,68 @@ class GuestMetalView: MTKView, UIGestureRecognizerDelegate, UIPointerInteraction
 /// are positions (`GuestHardwareInput`).
 final class TextGuestMetalView: GuestMetalView, UIKeyInput {
     var heldModifierCodes: Set<UInt16> = []
+    var pasteText: (@MainActor (String, Int) async -> Bool)?
+    private var pasting = false
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard pasteText != nil else { return super.keyCommands }
+        return [
+            UIKeyCommand(input: "c", modifierFlags: .command, action: #selector(copy(_:))),
+            UIKeyCommand(input: "x", modifierFlags: .command, action: #selector(cut(_:))),
+            UIKeyCommand(input: "v", modifierFlags: .command, action: #selector(paste(_:))),
+            UIKeyCommand(input: "c", modifierFlags: [.command, .shift], action: #selector(copy(_:))),
+            UIKeyCommand(input: "v", modifierFlags: [.command, .shift], action: #selector(paste(_:))),
+        ]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if pasteText != nil {
+            if action == #selector(paste(_:)) { return !pasting && UIPasteboard.general.hasStrings }
+            if action == #selector(copy(_:)) || action == #selector(cut(_:)) { return true }
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func copy(_ sender: Any?) {
+        guard pasteText != nil else { super.copy(sender); return }
+        editingKey(46, shift: (sender as? UIKeyCommand)?.modifierFlags.contains(.shift) == true)
+    }
+
+    override func cut(_ sender: Any?) {
+        guard pasteText != nil else { super.cut(sender); return }
+        editingKey(45)
+    }
+
+    override func paste(_ sender: Any?) {
+        let board = UIPasteboard.general
+        let count = board.changeCount
+        guard !pasting, let pasteText, let text = board.string else { return }
+        pasting = true
+        let shift = (sender as? UIKeyCommand)?.modifierFlags.contains(.shift) == true
+        Task { [weak self] in
+            let delivered = await pasteText(text, count)
+            guard let self else { return }
+            self.pasting = false
+            if delivered, self.window != nil, self.isFirstResponder,
+               self.window?.windowScene?.activationState == .foregroundActive {
+                self.editingKey(47, shift: shift)
+            }
+        }
+    }
+
+    private func editingKey(_ code: UInt16, shift: Bool = false) {
+        // Preserve the key panel's Shift (Ctrl+Shift+V in terminal windows).
+        let control: UInt16 = 29
+        let needsControl = !heldModifierCodes.contains(control)
+        let needsShift = shift && !heldModifierCodes.contains(LinuxKeyboard.leftShift)
+        if needsShift { sendKey(code: LinuxKeyboard.leftShift, pressed: true) }
+        if needsControl { sendKey(code: control, pressed: true) }
+        sendKey(code: code, pressed: true)
+        sendKey(code: code, pressed: false)
+        if needsControl { sendKey(code: control, pressed: false) }
+        if needsShift { sendKey(code: LinuxKeyboard.leftShift, pressed: false) }
+    }
+
     var hasText: Bool { true }
     var keyboardType: UIKeyboardType = .asciiCapable
     var autocorrectionType: UITextAutocorrectionType = .no

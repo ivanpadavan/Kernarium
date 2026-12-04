@@ -11,6 +11,47 @@ import UIKit
 @Suite(.serialized)
 struct GuestDisplayTests {
     @Test
+    func nativeClipboardShortcutsRequireAnApplicationHandler() {
+        let view = TextGuestMetalView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+        #expect(view.keyCommands?.contains { $0.action == #selector(view.paste(_:)) } != true)
+        view.pasteText = { _, _ in true }
+        #expect(view.keyCommands?.contains {
+            $0.input == "v" && $0.modifierFlags == .command
+        } == true)
+        #expect(view.keyCommands?.contains {
+            $0.input == "v" && $0.modifierFlags == [.command, .shift]
+        } == true)
+    }
+
+    @Test
+    func nativePasteWaitsForDeliveryAndCoalescesRepeatedActions() async throws {
+        let board = UIPasteboard.general
+        let previous = board.items
+        defer { board.items = previous }
+        board.string = "Многострочная вставка 📋\n\n"
+        let view = TextGuestMetalView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+        var texts: [String] = []
+        var completion: CheckedContinuation<Bool, Never>?
+        defer { completion?.resume(returning: false) }
+        view.pasteText = { text, count in
+            #expect(count == board.changeCount)
+            texts.append(text)
+            return await withCheckedContinuation { completion = $0 }
+        }
+        view.paste(nil)
+        try #require(try await eventually { completion != nil })
+        #expect(!view.canPerformAction(#selector(view.paste(_:)), withSender: nil))
+        view.paste(nil)
+        #expect(texts == ["Многострочная вставка 📋\n\n"])
+        let pending = completion
+        completion = nil
+        pending?.resume(returning: false)
+        try #require(try await eventually {
+            view.canPerformAction(#selector(view.paste(_:)), withSender: nil)
+        })
+    }
+
+    @Test
     func geometryNeedsNoOptionalMetadata() throws {
         let request = try JSONDecoder().decode(GuestDisplayRequest.self,
             from: Data(#"{"width":1280,"height":720}"#.utf8))
