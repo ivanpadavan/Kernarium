@@ -162,6 +162,15 @@
       }
     },
     {
+      "name": "ios-bridge-simulator",
+      "displayName": "NativeScript bridge Simulator probe",
+      "inherits": "ios-simulator",
+      "cacheVariables": {
+        "UML_BUILD_IOS_BRIDGE": true,
+        "UML_TEST_IOS_BRIDGE": true
+      }
+    },
+    {
       "name": "kernarium-ios-device",
       "displayName": "Kernarium iOS device runtime",
       "inherits": "ios-device",
@@ -254,6 +263,11 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "ios-bridge-simulator",
+      "configurePreset": "ios-bridge-simulator",
+      "targets": ["KernariumBridgeProbe", "architecture-audit"]
+    },
     {
       "name": "tooling-test-binaries",
       "configurePreset": "macos-tooling",
@@ -376,6 +390,13 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "ios-bridge-simulator",
+      "inherits": "test-defaults",
+      "configurePreset": "ios-bridge-simulator",
+      "filter": {"include": {"name": "^ios-bridge-native$"}},
+      "execution": {"jobs": 1}
+    },
     {
       "name": "test-defaults",
       "hidden": true,
@@ -577,6 +598,14 @@
     }
   ],
   "workflowPresets": [
+    {
+      "name": "check-ios-bridge",
+      "steps": [
+        {"type": "configure", "name": "ios-bridge-simulator"},
+        {"type": "build", "name": "ios-bridge-simulator"},
+        {"type": "test", "name": "ios-bridge-simulator"}
+      ]
+    },
     {
       "name": "check-tooling",
       "steps": [

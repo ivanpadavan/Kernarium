@@ -87,12 +87,18 @@ states its vCPU count with `ncpus=`; the launchers' default follows the
 ```sh
 cmake --workflow --preset check-unit        # the ordinary host check
 cmake --workflow --preset check-tooling     # tooling tests alone
+cmake --workflow --preset check-ios-bridge  # opt-in NativeScript Simulator probe
 cmake --workflow --preset check-integration # see below
 cmake --workflow --preset check-gpu
 cmake --workflow --preset check-gpu-asan-ubsan
 cmake --workflow --preset check-loader-asan-ubsan
 cmake --workflow --preset check-unit-census # after a gadget cache or census change
 ```
+
+`check-ios-bridge` requires the verified `ios-bridge` Simulator dependency
+prefix and an installed iOS 26 or newer Simulator runtime. It creates and
+deletes its own simulator and exercises the real NativeScript adapter,
+Foundation references, primitive values, callbacks, errors and context closure.
 
 The full sanitizer suites are separate (`macos-unit-asan-ubsan` with
 `unit-asan-ubsan`, `macos-unit-tsan` with `unit-tsan`). Every sanitizer preset

@@ -21,5 +21,8 @@ identity, asynchronous results, callbacks, snapshots and failure delivery.
 They are registered as `ios-bridge-objects` when Node.js is available in
 the [tooling workflow](../../docs/testing.md).
 
-NativeScript embedding, the guest transport and application examples are
-described by the [framework plan](../../research/native-ios-bridge.md).
+The [native adapter](../../GuestHost/NativeBridge/README.md) embeds the pinned
+NativeScript runtime and SDK metadata. Its Simulator probe exercises real
+Foundation objects, callbacks, native errors and context closure. The
+[framework plan](../../research/native-ios-bridge.md) describes the guest
+transport and application examples.
