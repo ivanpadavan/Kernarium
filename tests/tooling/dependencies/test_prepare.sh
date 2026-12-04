@@ -67,6 +67,10 @@ cmp "$TEST_ROOT/archive-payload" \
 	fail "archive discovery changed downloaded bytes"
 expect_failure 'offline archive discovery' "$PREPARE" --no-fetch \
 	--resolve-archive fixture.deb https://fixture.invalid/fixture.deb
+for invalid in 0 -1 text 3601; do
+	expect_failure 'unbounded archive download budget' "$PREPARE" --download-timeout "$invalid" \
+		--resolve-archive fixture.deb https://fixture.invalid/fixture.deb
+done
 expect_failure 'unsafe archive discovery name' "$PREPARE" \
 	--resolve-archive ../fixture.deb https://fixture.invalid/fixture.deb
 expect_failure 'unsafe archive discovery URL' "$PREPARE" \

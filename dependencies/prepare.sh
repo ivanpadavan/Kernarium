@@ -30,6 +30,7 @@ TAG_COMMIT=
 TAG_CHECKOUT=
 NPM_PROJECT=
 RESOLVE_NPM_LOCK=0
+DOWNLOAD_TIMEOUT=300
 
 fail()
 {
@@ -52,6 +53,8 @@ Options:
   --cache PATH    Git cache (default: .build/dependency-cache)
   --verify        Verify prepared repositories without changing or fetching
   --no-fetch      Prepare only from commits already present in the Git cache
+  --download-timeout SECONDS
+                  Bound one archive transfer (default: 300, at most 3600)
   --recreate      Replace a clean prepared source of the same upstream whose
                   pinned commit or patch series changed
   --validate-manifest-only
@@ -107,6 +110,11 @@ while [ "$#" -gt 0 ]; do
 		FETCH=0
 		shift
 		;;
+	--download-timeout)
+		[ "$#" -ge 2 ] || fail "--download-timeout requires seconds"
+		DOWNLOAD_TIMEOUT=$2
+		shift 2
+		;;
 	--recreate)
 		RECREATE=1
 		shift
@@ -159,6 +167,11 @@ done
 case "$PRODUCT" in
 *[!A-Za-z0-9._+-]*|'') fail "unsafe dependency product: $PRODUCT" ;;
 esac
+case "$DOWNLOAD_TIMEOUT" in
+''|*[!0-9]*) fail "archive download timeout must be a positive number of seconds" ;;
+esac
+[ "$DOWNLOAD_TIMEOUT" -gt 0 ] && [ "$DOWNLOAD_TIMEOUT" -le 3600 ] ||
+	fail "archive download timeout must be between 1 and 3600 seconds"
 
 sha256_file()
 {
@@ -245,7 +258,7 @@ PY_RESOLVE_ARCHIVE
 	temporary_archive=$(mktemp "$CACHE_ROOT/archives/.discovery.XXXXXX")
 	trap 'rm -f -- "$temporary_archive"' EXIT HUP INT TERM
 	curl --fail --location --proto '=https' --proto-redir '=https' \
-		--retry 3 --connect-timeout 15 --max-time 300 \
+		--retry 3 --connect-timeout 15 --max-time "$DOWNLOAD_TIMEOUT" \
 		--output "$temporary_archive" "$RESOLVE_ARCHIVE_URL" ||
 		fail "dependency archive discovery failed"
 	archive_sha256=$(sha256_file "$temporary_archive")
@@ -301,7 +314,7 @@ PY_ARCHIVES
 				fail "dependency archive is absent: $archive"
 			temporary_archive=$(mktemp "$CACHE_ROOT/archives/.archive.XXXXXX")
 			if ! curl --fail --location --proto '=https' --proto-redir '=https' \
-				--retry 3 --connect-timeout 15 --max-time 300 \
+				--retry 3 --connect-timeout 15 --max-time "$DOWNLOAD_TIMEOUT" \
 				--output "$temporary_archive" "$archive_url"; then
 				rm -f -- "$temporary_archive"
 				fail "dependency archive download failed: $archive_name"
