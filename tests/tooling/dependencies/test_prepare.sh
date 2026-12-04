@@ -56,6 +56,23 @@ EOF_ARCHIVE_CURL
 chmod +x "$TEST_ROOT/archive-tools/curl"
 printf 'authenticated archive fixture\n' >"$TEST_ROOT/archive-payload"
 ARCHIVE_SHA=$(sha256_file "$TEST_ROOT/archive-payload")
+discovered=$(env PATH="$TEST_ROOT/archive-tools:$PATH" \
+	UML_FIXTURE_ARCHIVE="$TEST_ROOT/archive-payload" \
+	"$PREPARE" --resolve-archive fixture.deb https://fixture.invalid/fixture.deb \
+		--cache "$TEST_ROOT/discovery-cache")
+expected=$(printf 'fixture.deb\thttps://fixture.invalid/fixture.deb\t%s' "$ARCHIVE_SHA")
+[ "$discovered" = "$expected" ] || fail "archive discovery returned the wrong manifest row"
+cmp "$TEST_ROOT/archive-payload" \
+	"$TEST_ROOT/discovery-cache/archives/$ARCHIVE_SHA-fixture.deb" >/dev/null ||
+	fail "archive discovery changed downloaded bytes"
+expect_failure 'offline archive discovery' "$PREPARE" --no-fetch \
+	--resolve-archive fixture.deb https://fixture.invalid/fixture.deb
+expect_failure 'unsafe archive discovery name' "$PREPARE" \
+	--resolve-archive ../fixture.deb https://fixture.invalid/fixture.deb
+expect_failure 'unsafe archive discovery URL' "$PREPARE" \
+	--resolve-archive fixture.deb http://fixture.invalid/fixture.deb
+expect_failure 'credentialled archive discovery URL' "$PREPARE" \
+	--resolve-archive fixture.deb https://user:password@fixture.invalid/fixture.deb
 ARCHIVE_MANIFEST="$TEST_ROOT/archives.tsv"
 printf 'name\turl\tsha256\nfixture.deb\thttps://fixture.invalid/fixture.deb\t%s\n' \
 	"$ARCHIVE_SHA" >"$ARCHIVE_MANIFEST"

@@ -21,6 +21,8 @@ VALIDATE_MANIFEST_ONLY=0
 RESOLVE_REPOSITORY=
 RESOLVE_REF=
 ARCHIVE_MANIFEST=
+RESOLVE_ARCHIVE_NAME=
+RESOLVE_ARCHIVE_URL=
 TAG_REPOSITORY=
 TAG_REF=
 TAG_OBJECT=
@@ -54,6 +56,9 @@ Options:
                   Validate every source and patch-series identity only
   --archive-manifest PATH
                   Fetch SHA-256-pinned HTTPS archives into CACHE/archives
+  --resolve-archive NAME URL
+                  Fetch an HTTPS archive and print its name, URL and SHA-256
+                  as a manifest row for pinning; does not install its contents
   --resolve-ref REPOSITORY REF
                   Print the object ID of one exact HTTPS branch/tag ref,
                   peeling annotated tags; use it to pin a source manifest
@@ -114,6 +119,12 @@ while [ "$#" -gt 0 ]; do
 		RESOLVE_REF=$3
 		shift 3
 		;;
+	--resolve-archive)
+		[ "$#" -ge 3 ] || fail "--resolve-archive requires a name and URL"
+		RESOLVE_ARCHIVE_NAME=$2
+		RESOLVE_ARCHIVE_URL=$3
+		shift 3
+		;;
 	--materialize-tag)
 		[ "$#" -ge 6 ] || fail "--materialize-tag requires repository, ref, object, commit, and checkout"
 		TAG_REPOSITORY=$2
@@ -143,6 +154,38 @@ sha256_file()
 		sha256sum "$1" | awk '{print $1}'
 	fi
 }
+
+if [ -n "$RESOLVE_ARCHIVE_NAME" ] || [ -n "$RESOLVE_ARCHIVE_URL" ]; then
+	[ "$FETCH" -eq 1 ] && [ "$VERIFY_ONLY" -eq 0 ] &&
+		[ "$VALIDATE_MANIFEST_ONLY" -eq 0 ] && [ -z "$ARCHIVE_MANIFEST" ] &&
+		[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] ||
+		fail "--resolve-archive cannot be combined with another preparation mode"
+	python3 - "$RESOLVE_ARCHIVE_NAME" "$RESOLVE_ARCHIVE_URL" <<'PY_RESOLVE_ARCHIVE'
+import re
+import sys
+import urllib.parse
+
+name, url = sys.argv[1:]
+parsed = urllib.parse.urlsplit(url)
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+%~-]*", name) or name == "name":
+    raise SystemExit("unsafe dependency archive name")
+if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
+        parsed.password or parsed.fragment or any(c.isspace() for c in url)):
+    raise SystemExit("dependency archives require HTTPS URLs without credentials")
+PY_RESOLVE_ARCHIVE
+	mkdir -p -- "$CACHE_ROOT/archives"
+	temporary_archive=$(mktemp "$CACHE_ROOT/archives/.discovery.XXXXXX")
+	trap 'rm -f -- "$temporary_archive"' EXIT HUP INT TERM
+	curl --fail --location --proto '=https' --proto-redir '=https' \
+		--retry 3 --connect-timeout 15 --max-time 300 \
+		--output "$temporary_archive" "$RESOLVE_ARCHIVE_URL" ||
+		fail "dependency archive discovery failed"
+	archive_sha256=$(sha256_file "$temporary_archive")
+	mv -f -- "$temporary_archive" \
+		"$CACHE_ROOT/archives/$archive_sha256-$RESOLVE_ARCHIVE_NAME"
+	printf '%s\t%s\t%s\n' "$RESOLVE_ARCHIVE_NAME" "$RESOLVE_ARCHIVE_URL" "$archive_sha256"
+	exit 0
+fi
 
 if [ -n "$ARCHIVE_MANIFEST" ]; then
 	[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] ||

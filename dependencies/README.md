@@ -103,6 +103,8 @@ Additional build-only archives use
 [`kernel-host-tools/archives.tsv`](kernel-host-tools/archives.tsv) and
 [`llvm/archives.tsv`](llvm/archives.tsv). `--resolve-ref` and
 `--materialize-tag` discover and pin a release tag's immutable identity.
+`--resolve-archive` downloads an HTTPS input into the cache and prints a
+manifest row with its SHA-256 identity for pinning.
 
 ## No build-host paths
 
