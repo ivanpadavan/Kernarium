@@ -28,6 +28,8 @@ TAG_REF=
 TAG_OBJECT=
 TAG_COMMIT=
 TAG_CHECKOUT=
+NPM_PROJECT=
+RESOLVE_NPM_LOCK=0
 
 fail()
 {
@@ -59,6 +61,11 @@ Options:
   --resolve-archive NAME URL
                   Fetch an HTTPS archive and print its name, URL and SHA-256
                   as a manifest row for pinning; does not install its contents
+  --resolve-npm-lock PATH
+                  Generate the package lock for an exact-version npm project
+  --npm-project PATH
+                  Authenticate locked npm inputs into CACHE/npm; scripts and
+                  optional native packages are disabled, --no-fetch is offline
   --resolve-ref REPOSITORY REF
                   Print the object ID of one exact HTTPS branch/tag ref,
                   peeling annotated tags; use it to pin a source manifest
@@ -134,6 +141,13 @@ while [ "$#" -gt 0 ]; do
 		TAG_CHECKOUT=$6
 		shift 6
 		;;
+	--npm-project|--resolve-npm-lock)
+		[ "$#" -ge 2 ] || fail "$1 requires a project directory"
+		[ -z "$NPM_PROJECT" ] || fail "npm preparation modes cannot be combined"
+		[ "$1" != --resolve-npm-lock ] || RESOLVE_NPM_LOCK=1
+		NPM_PROJECT=$2
+		shift 2
+		;;
 	-h|--help)
 		usage
 		exit 0
@@ -154,6 +168,60 @@ sha256_file()
 		sha256sum "$1" | awk '{print $1}'
 	fi
 }
+
+if [ -n "$NPM_PROJECT" ]; then
+	[ -z "$ARCHIVE_MANIFEST" ] && [ -z "$RESOLVE_ARCHIVE_URL" ] &&
+		[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] &&
+		[ "$VERIFY_ONLY" -eq 0 ] || fail "npm preparation cannot be combined with another preparation mode"
+	[ "$RESOLVE_NPM_LOCK" -eq 0 ] || [ "$FETCH" -eq 1 ] || fail "npm lock discovery requires network access"
+	NPM_PROJECT=$(CDPATH= cd -- "$NPM_PROJECT" && pwd)
+	python3 - "$NPM_PROJECT" "$RESOLVE_NPM_LOCK" <<'PY_NPM'
+import json
+from pathlib import Path
+import re
+import sys
+import urllib.parse
+
+project = Path(sys.argv[1])
+package = json.loads((project / "package.json").read_text())
+for version in package.get("dependencies", {}).values():
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version):
+        raise SystemExit("npm project dependencies require exact versions")
+if sys.argv[2] == "0":
+    lock = json.loads((project / "package-lock.json").read_text())
+    if lock.get("lockfileVersion") != 3:
+        raise SystemExit("npm project requires a version-3 package lock")
+    for name, entry in lock["packages"].items():
+        if not name:
+            continue
+        url = urllib.parse.urlsplit(entry.get("resolved", ""))
+        if (url.scheme != "https" or url.hostname != "registry.npmjs.org" or
+                url.username or url.password or url.fragment or entry.get("link")):
+            raise SystemExit("npm inputs require pinned public HTTPS registry archives")
+        if not re.fullmatch(r"sha(?:256|512)-[A-Za-z0-9+/]+=*", entry.get("integrity", "")):
+            raise SystemExit("npm inputs require content integrity identities")
+PY_NPM
+	[ "$VALIDATE_MANIFEST_ONLY" -eq 0 ] || exit 0
+	mkdir -p -- "$CACHE_ROOT/npm"
+	npm_global_config="$CACHE_ROOT/npm/empty-global.npmrc"
+	[ ! -s "$npm_global_config" ] || fail "npm acquisition config must be empty"
+	touch "$npm_global_config"
+	if [ "$RESOLVE_NPM_LOCK" -eq 1 ]; then
+		npm --prefix "$NPM_PROJECT" --cache "$CACHE_ROOT/npm" \
+			--userconfig /dev/null --globalconfig "$npm_global_config" --registry https://registry.npmjs.org \
+			install --package-lock-only --ignore-scripts --omit=optional --no-audit --no-fund
+	else
+		npm_stage=$(mktemp -d "$CACHE_ROOT/.npm.XXXXXX")
+		trap 'rm -rf -- "$npm_stage"' EXIT HUP INT TERM
+		cp "$NPM_PROJECT/package.json" "$NPM_PROJECT/package-lock.json" "$npm_stage/"
+		npm_offline=
+		[ "$FETCH" -eq 1 ] || npm_offline=--offline
+		npm --prefix "$npm_stage" --cache "$CACHE_ROOT/npm" \
+			--userconfig /dev/null --globalconfig "$npm_global_config" --registry https://registry.npmjs.org \
+			ci --ignore-scripts --omit=optional --no-audit --no-fund $npm_offline
+	fi
+	exit 0
+fi
 
 if [ -n "$RESOLVE_ARCHIVE_NAME" ] || [ -n "$RESOLVE_ARCHIVE_URL" ]; then
 	[ "$FETCH" -eq 1 ] && [ "$VERIFY_ONLY" -eq 0 ] &&

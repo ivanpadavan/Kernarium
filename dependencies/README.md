@@ -79,6 +79,14 @@ Package Manager. It is not part of the emulator dependency prefixes.
 fetches pinned commits into the local cache and creates verified prepared
 repositories. All build scripts are offline.
 
+The guest bridge's Python archive is pinned in
+[`ios-bridge/guest-archives.tsv`](ios-bridge/guest-archives.tsv), and its Node
+inputs in [`ios-bridge/node/`](ios-bridge/node/). `prepare.sh --npm-project`
+authenticates the locked registry archives into the private npm cache with
+package scripts and optional native addons disabled. Consumers install from
+that cache offline using the same lock. `--resolve-npm-lock` discovers a new
+lock for exact dependency versions; it does not install a runtime prefix.
+
 Use `--no-fetch` for offline preparation and `--verify` or `--verify-only` for
 read-only checks; each script's `--help` owns paths and options. A build
 verifies its inputs before it creates anything. Two prerequisites cannot be

@@ -109,6 +109,56 @@ expect_failure 'archive download hash mismatch' \
 [ -z "$(find "$TEST_ROOT/rejected-archive-cache/archives" -type f -print)" ] ||
 	fail "rejected archive left a published or temporary payload"
 
+# npm owns archive verification and installation. Preparation supplies an
+# isolated, script-free invocation and rejects unpinned sources before npm.
+mkdir -p "$TEST_ROOT/npm-project" "$TEST_ROOT/npm-tools"
+cat >"$TEST_ROOT/npm-project/package.json" <<'EOF_NPM_PACKAGE'
+{"name":"fixture","version":"1.0.0","dependencies":{"fixture":"1.2.3"}}
+EOF_NPM_PACKAGE
+cat >"$TEST_ROOT/npm-project/package-lock.json" <<'EOF_NPM_LOCK'
+{"lockfileVersion":3,"packages":{"":{"dependencies":{"fixture":"1.2.3"}},"node_modules/fixture":{"version":"1.2.3","resolved":"https://registry.npmjs.org/fixture/-/fixture-1.2.3.tgz","integrity":"sha512-Ynl0ZXM="}}}
+EOF_NPM_LOCK
+cat >"$TEST_ROOT/npm-tools/npm" <<'EOF_NPM_TOOL'
+#!/usr/bin/env python3
+import json
+from pathlib import Path
+import os
+import sys
+args = sys.argv[1:]
+assert all(option in args for option in ("--ignore-scripts", "--omit=optional", "--no-audit", "--no-fund"))
+prefix = Path(args[args.index("--prefix") + 1])
+assert (prefix / "package.json").is_file()
+if "ci" in args:
+    assert "--offline" in args
+    assert (prefix / "package-lock.json").is_file()
+else:
+    assert "--package-lock-only" in args
+Path(os.environ["UML_FIXTURE_NPM_LOG"]).write_text(json.dumps(args))
+EOF_NPM_TOOL
+chmod +x "$TEST_ROOT/npm-tools/npm"
+env PATH="$TEST_ROOT/npm-tools:$PATH" UML_FIXTURE_NPM_LOG="$TEST_ROOT/npm-log" \
+	"$PREPARE" --npm-project "$TEST_ROOT/npm-project" --no-fetch --cache "$TEST_ROOT/npm-cache"
+[ -f "$TEST_ROOT/npm-log" ] || fail "npm acquisition did not run"
+[ -z "$(find "$TEST_ROOT/npm-cache" -maxdepth 1 -name '.npm.*' -print)" ] ||
+	fail "npm acquisition left an installed staging tree"
+env PATH="$TEST_ROOT/npm-tools:$PATH" UML_FIXTURE_NPM_LOG="$TEST_ROOT/npm-log" \
+	"$PREPARE" --resolve-npm-lock "$TEST_ROOT/npm-project" --cache "$TEST_ROOT/npm-cache"
+expect_failure 'read-only npm preparation' "$PREPARE" --npm-project "$TEST_ROOT/npm-project" \
+	--verify --cache "$TEST_ROOT/npm-verify-cache"
+[ ! -e "$TEST_ROOT/npm-verify-cache" ] || fail "npm verification created a cache"
+expect_failure 'offline npm lock discovery' "$PREPARE" --resolve-npm-lock "$TEST_ROOT/npm-project" --no-fetch
+cp "$TEST_ROOT/npm-project/package-lock.json" "$TEST_ROOT/npm-lock.original"
+for invalid in 'http://registry.npmjs.org' 'https://other.invalid'; do
+	sed "s|https://registry.npmjs.org|$invalid|g" "$TEST_ROOT/npm-lock.original" >"$TEST_ROOT/npm-project/package-lock.json"
+	expect_failure 'untrusted npm archive' "$PREPARE" --npm-project "$TEST_ROOT/npm-project" --validate-manifest-only
+done
+sed 's/sha512-Ynl0ZXM=/missing/' "$TEST_ROOT/npm-lock.original" >"$TEST_ROOT/npm-project/package-lock.json"
+expect_failure 'missing npm identity' "$PREPARE" --npm-project "$TEST_ROOT/npm-project" --validate-manifest-only
+cp "$TEST_ROOT/npm-lock.original" "$TEST_ROOT/npm-project/package-lock.json"
+sed 's/1.2.3/\^1.2.3/' "$TEST_ROOT/npm-project/package.json" >"$TEST_ROOT/npm-range.json"
+mv "$TEST_ROOT/npm-range.json" "$TEST_ROOT/npm-project/package.json"
+expect_failure 'unpinned npm dependency' "$PREPARE" --npm-project "$TEST_ROOT/npm-project" --validate-manifest-only
+
 CACHE="$TEST_ROOT/cache"
 METADATA="$TEST_ROOT/metadata"
 UPSTREAM="$TEST_ROOT/upstream"
