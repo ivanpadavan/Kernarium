@@ -55,6 +55,7 @@ CMakeUserPresets.json
 # documents its settings and file names.
 /GuestHost/Config/Signing.local.xcconfig
 /GuestHost/Config/Update.local.xcconfig
+/Kernarium/Kernarium/EmbeddedPhosh.bundle/
 /Andarium/Config/*.local.xcconfig
 /Andarium/Config/Local/
 

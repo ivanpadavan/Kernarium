@@ -1090,6 +1090,25 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
             return
         }
         guard let selection = RootfsImage.selection(named: rootfsFilename) else {
+            if rootfsFilename == BundledPhosh.filename, let resource = BundledPhosh.resource {
+                diskPreparation = "Preparing Phosh for the first launch…"
+                Task {
+                    do {
+                        try await Task.detached(priority: .userInitiated) {
+                            try BundledPhosh.install(from: resource, into: RootfsImage.documentsDirectory)
+                        }.value
+                        guard RootfsImage.selection(named: rootfsFilename) != nil else {
+                            throw BundledPhosh.Failure(message: "The existing Phosh disk cannot be opened.")
+                        }
+                        diskPreparation = nil
+                        start(view: view, geometry: geometry)
+                    } catch {
+                        diskPreparation = nil
+                        diskPreparationError = error.localizedDescription
+                    }
+                }
+                return
+            }
             print("Kernarium: Documents/\(rootfsFilename) is missing")
             return
         }

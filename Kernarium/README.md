@@ -129,6 +129,10 @@ writable GPT disk: its sole ext4 partition is the persistent guest root. The
 application reopens that file on every launch and never recreates it. Keep a
 backup of the disk before replacing or deleting the application or its data. A name the
 settings already store is kept, and every image in Documents stays selectable.
+An application carrying `EmbeddedPhosh.bundle` installs its verified, compressed
+Phosh disk into Documents at the first launch. Installation is atomic and
+never replaces an existing disk. `scripts/stage-embedded-phosh.py` stages that
+resource from a starter release whose iOS bridge installation passed its audit.
 An Android guest is a `.kern` bundle directory in Documents; the
 [Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles)
 owns its layout. A bundle holds the release's read-only system disk and the
