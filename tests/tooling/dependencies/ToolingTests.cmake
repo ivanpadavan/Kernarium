@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 uml_add_tooling_test(
+    NAME dependency-ios-storage-verifier
+    COMMAND ${PROJECT_SOURCE_DIR}/tests/tooling/dependencies/test_verify_ios_static_xcframework.sh
+    LABELS dependency
+    TIMEOUT 180)
+
+uml_add_tooling_test(
     NAME dependency-source-preparer
     COMMAND ${PROJECT_SOURCE_DIR}/tests/tooling/dependencies/test_prepare.sh
     LABELS dependency

@@ -35,3 +35,4 @@ espeak-ng	1.53.0-688cb603	andarium-accessibility	https://github.com/espeak-ng/es
 sonic	fbf75c3d	andarium-accessibility	https://github.com/waywardgeek/sonic.git	fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104	.	-
 nativescript-ios	9.1.1	ios-bridge	https://github.com/NativeScript/ios.git	95b52affd694bb0d933b3b81820c14ddc5e47341	.	patches/nativescript-ios/series.tsv
 capnproto	1.2.0	ios-bridge	https://github.com/capnproto/capnproto.git	d135c9ca5e15219eaf131dfce1a41afdbaea9aab	.	-
+gptfdisk	1.0.10	ios-storage	https://git.code.sf.net/p/gptfdisk/code.git	53ac725a88a616b9f3395500d6e520aa04742fa5	.	patches/gptfdisk/series.tsv

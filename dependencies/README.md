@@ -21,6 +21,7 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 | `macos` | `build.sh` |
 | `apple-gpu-vulkan-experiment` | `build-apple-gpu.sh --platform macos\|ios\|ios-simulator` |
 | `ios-network` | `build-ios-network.sh --platform ios\|ios-simulator` |
+| `ios-storage` | `build-ios-storage.sh` |
 | `ios-bridge` | `build-ios-bridge.py --platform macos\|ios\|ios-simulator` |
 | `kernel-host-tools` | `build-kernel-host-tools.sh`, after `prepare.sh --archive-manifest kernel-host-tools/archives.tsv` |
 | `x86-conformance` | none: prepared only |
@@ -40,6 +41,8 @@ script below; per-platform contracts are under [`platforms/`](platforms).
   packaging requires them, so rebuild an older prefix without symbols before
   archiving an application.
 - `ios-network`: the iOS GLib/libslirp network closure.
+- `ios-storage`: the file-only GPT fdisk core as device and Simulator static
+  framework slices. Kernarium uses it to verify and grow its persistent disk.
 - `ios-bridge`: static Cap'n Proto libraries and native schema tools for the
   build host, and NativeScript with V8 in lite mode for the iOS products.
   The prefix carries the pinned SDK metadata. NativeScript's maintained
