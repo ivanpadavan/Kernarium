@@ -45,6 +45,10 @@ script below; per-platform contracts are under [`platforms/`](platforms).
   The prefix carries the pinned SDK metadata. NativeScript's maintained
   [series](patches/nativescript-ios/series.tsv) owns the embedded script
   entry point's V8 context and exception delivery.
+  `build-ios-bridge-metadata.py` builds the host metadata generator from the
+  same pinned source and the LLVM archives in
+  [`ios-bridge/metadata-archives.tsv`](ios-bridge/metadata-archives.tsv).
+  The app-layer adapter owns the SDK-specific bindings it places in resources.
 - `kernel-host-tools`: pahole and the static libelf the Darwin kernel build
   uses for BTF, at `.build/dependencies/kernel-host-tools`; patch-managed
   Darwin ports that run only on the build host.
