@@ -7,6 +7,13 @@ set(UML_IOS_BRIDGE_DEPENDENCY_PREFIX
     "${PROJECT_SOURCE_DIR}/.build/dependencies/ios-bridge/${UML_APPLE_PLATFORM}-arm64"
     CACHE PATH "Verified static NativeScript and Cap'n Proto prefix")
 set(_bridge_builder "${PROJECT_SOURCE_DIR}/dependencies/build-ios-bridge.py")
+set(_metadata_builder "${PROJECT_SOURCE_DIR}/dependencies/build-ios-bridge-metadata.py")
+set(UML_IOS_BRIDGE_METADATA_PREFIX
+    "${PROJECT_SOURCE_DIR}/.build/dependencies/ios-bridge-metadata/macos-arm64"
+    CACHE PATH "Verified NativeScript metadata generator")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${_metadata_builder}"
+    --prefix "${UML_IOS_BRIDGE_METADATA_PREFIX}" --verify-only
+    COMMAND_ERROR_IS_FATAL ANY)
 set(UML_IOS_BRIDGE_TOOLS_PREFIX
     "${PROJECT_SOURCE_DIR}/.build/dependencies/ios-bridge/macos-arm64"
     CACHE PATH "Verified native Cap'n Proto schema compiler")
@@ -17,16 +24,40 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" "${_bridge_builder}"
     --platform macos --prefix "${UML_IOS_BRIDGE_TOOLS_PREFIX}" --verify-only
     COMMAND_ERROR_IS_FATAL ANY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${_metadata_builder}" "${PROJECT_SOURCE_DIR}/dependencies/ios-bridge/metadata-archives.tsv"
+    "${UML_IOS_BRIDGE_METADATA_PREFIX}/share/ios-bridge/receipt.json"
     "${_bridge_builder}" "${PROJECT_SOURCE_DIR}/dependencies/manifest.tsv"
     "${PROJECT_SOURCE_DIR}/dependencies/ios-bridge/archives.tsv"
     "${UML_IOS_BRIDGE_TOOLS_PREFIX}/share/ios-bridge/receipt.json"
     "${UML_IOS_BRIDGE_DEPENDENCY_PREFIX}/share/ios-bridge/receipt.json")
 add_custom_target(ios-bridge-dependencies-verify
+    COMMAND "${Python3_EXECUTABLE}" "${_metadata_builder}"
+        --prefix "${UML_IOS_BRIDGE_METADATA_PREFIX}" --verify-only
     COMMAND "${Python3_EXECUTABLE}" "${_bridge_builder}"
         --platform "${UML_APPLE_PLATFORM}" --prefix "${UML_IOS_BRIDGE_DEPENDENCY_PREFIX}" --verify-only
     COMMAND "${Python3_EXECUTABLE}" "${_bridge_builder}"
         --platform macos --prefix "${UML_IOS_BRIDGE_TOOLS_PREFIX}" --verify-only
     VERBATIM)
+
+if(UML_APPLE_PLATFORM STREQUAL "ios-simulator")
+    set(_metadata_sdk iphonesimulator)
+else()
+    set(_metadata_sdk iphoneos)
+endif()
+set(UML_IOS_BRIDGE_METADATA_BINARY "${CMAKE_CURRENT_BINARY_DIR}/metadata-arm64.bin" PARENT_SCOPE)
+set(_metadata_binary "${CMAKE_CURRENT_BINARY_DIR}/metadata-arm64.bin")
+execute_process(COMMAND xcrun --sdk "${_metadata_sdk}" --show-sdk-path
+    OUTPUT_VARIABLE _metadata_sdk_path OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+add_custom_command(OUTPUT "${_metadata_binary}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate-metadata.py"
+        --generator-prefix "${UML_IOS_BRIDGE_METADATA_PREFIX}" --sdk "${_metadata_sdk}"
+        --output "${_metadata_binary}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate-metadata.py" "${CMAKE_CURRENT_SOURCE_DIR}/metadata.h"
+        "${UML_IOS_BRIDGE_METADATA_PREFIX}/share/ios-bridge/receipt.json"
+        "${_metadata_sdk_path}/SDKSettings.json"
+    VERBATIM)
+add_custom_target(ios-bridge-sdk-metadata DEPENDS "${_metadata_binary}")
+add_dependencies(ios-bridge-sdk-metadata ios-bridge-dependencies-verify)
 
 set(_bridge_schema "${PROJECT_SOURCE_DIR}/tools/ios-bridge/schema/bridge.capnp")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bridge.capnp.c++"
@@ -41,6 +72,7 @@ add_library(KernariumNativeScriptHost STATIC NativeScriptHost.h NativeScriptHost
     BridgeConnection.h BridgeConnection.mm "${CMAKE_CURRENT_BINARY_DIR}/bridge.capnp.c++")
 uml_declare_architecture_target(KernariumNativeScriptHost app)
 add_dependencies(KernariumNativeScriptHost ios-bridge-dependencies-verify)
+add_dependencies(KernariumNativeScriptHost ios-bridge-sdk-metadata)
 target_include_directories(KernariumNativeScriptHost PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(KernariumNativeScriptHost SYSTEM PRIVATE
     "${UML_IOS_BRIDGE_DEPENDENCY_PREFIX}/include")

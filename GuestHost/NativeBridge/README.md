@@ -9,7 +9,7 @@ closing one rejects its outstanding calls and invalidates its references.
 Modules own their explicit native-resource cleanup.
 
 The host loads the shared [object runtime](../../tools/ios-bridge/README.md)
-and the pinned runtime's SDK metadata from resources. Foundation notifications
+and the application's generated SDK metadata from resources. Foundation notifications
 deliver local JavaScript replies to the adapter; native completions run after
 the originating JavaScript invocation returns. Transport belongs to the
 framework and does not expose Objective-C objects across threads.
@@ -22,4 +22,9 @@ The guest's [session agent and SDKs](../../tools/ios-bridge/README.md) own the
 other endpoint.
 
 `dependencies/build-ios-bridge.py` builds and verifies the private static
-prefix. CMake's `ios-bridge-simulator` preset owns the native adapter probe.
+runtime prefix; `dependencies/build-ios-bridge-metadata.py` owns the host
+metadata generator. CMake generates bindings from the selected iOS SDK and
+the frameworks imported by `metadata.h`: Foundation, UIKit and EventKit.
+An application adds a native framework to those imports and its link closure;
+application modules add no class-specific bridge wrappers.
+CMake's `ios-bridge-simulator` preset owns the native adapter probe.

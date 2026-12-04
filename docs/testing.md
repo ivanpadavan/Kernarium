@@ -96,7 +96,8 @@ cmake --workflow --preset check-unit-census # after a gadget cache or census cha
 ```
 
 `check-ios-bridge` requires the verified `ios-bridge` Simulator dependency
-prefix and an installed iOS 26 or newer Simulator runtime. It creates and
+prefix, the host metadata-generator prefix, and an installed iOS 26 or newer
+Simulator runtime. It generates bindings from the selected SDK, creates and
 deletes its own simulator and exercises the real NativeScript adapter,
 Foundation references, primitive values, callbacks, errors and context closure.
 When `UML_IOS_BRIDGE_TEST_PEER_IMAGE` names a prepared Debian 13 arm64 container
