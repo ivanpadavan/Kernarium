@@ -88,6 +88,8 @@ option(UML_BUILD_AUDIO "Build the host Virtio Sound playback provider"
     ${UML_BUILD_GPU})
 option(UML_BUILD_KERNARIUM_RUNTIME
     "Build the Kernarium application framework for iOS" OFF)
+option(UML_BUILD_IOS_BRIDGE "Build the app-layer NativeScript host" OFF)
+option(UML_TEST_IOS_BRIDGE "Build and register the NativeScript Simulator probe" OFF)
 if(UML_BUILD_KERNARIUM_RUNTIME)
     # The framework's dSYM needs debug information from its whole static
     # closure, including optimized Release objects.
@@ -242,7 +244,7 @@ target_compile_definitions(uml_guest_page_configuration INTERFACE
     DARWIN_UML_SIGNED_KERNEL_CARRIER=${UML_SIGNED_KERNEL_CARRIER})
 
 if(UML_BUILD_UNIT_TESTS OR UML_BUILD_INTEGRATION_TESTS OR
-   UML_BUILD_TOOLING_TESTS)
+   UML_BUILD_TOOLING_TESTS OR UML_TEST_IOS_BRIDGE)
     enable_testing()
 endif()
 
@@ -271,6 +273,9 @@ add_subdirectory(darwin)
 if(UML_BUILD_KERNARIUM_RUNTIME)
     add_subdirectory(Kernarium/Runtime)
 endif()
+if(UML_BUILD_IOS_BRIDGE)
+    add_subdirectory(GuestHost/NativeBridge)
+endif()
 
 get_property(_uml_aot_fw_dir GLOBAL PROPERTY
     UML_AOT_FRAMEWORK_DIR)
@@ -281,7 +286,7 @@ if(_uml_aot_fw_dir)
 endif()
 
 if(UML_BUILD_UNIT_TESTS OR UML_BUILD_INTEGRATION_TESTS OR
-   UML_BUILD_TOOLING_TESTS)
+   UML_BUILD_TOOLING_TESTS OR UML_TEST_IOS_BRIDGE)
     add_subdirectory(tests)
 endif()
 

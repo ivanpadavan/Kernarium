@@ -87,12 +87,29 @@ states its vCPU count with `ncpus=`; the launchers' default follows the
 ```sh
 cmake --workflow --preset check-unit        # the ordinary host check
 cmake --workflow --preset check-tooling     # tooling tests alone
+cmake --workflow --preset check-ios-bridge  # opt-in NativeScript Simulator probe
 cmake --workflow --preset check-integration # see below
 cmake --workflow --preset check-gpu
 cmake --workflow --preset check-gpu-asan-ubsan
 cmake --workflow --preset check-loader-asan-ubsan
 cmake --workflow --preset check-unit-census # after a gadget cache or census change
 ```
+
+`check-ios-bridge` requires the verified `ios-bridge` Simulator dependency
+prefix, the host metadata-generator prefix, and an installed iOS 26 or newer
+Simulator runtime. It generates bindings from the selected SDK, creates and
+deletes its own simulator and exercises the real NativeScript adapter,
+Foundation references, primitive values, callbacks, errors and context closure.
+When `UML_IOS_BRIDGE_TEST_PEER_IMAGE` names a prepared Debian 13 arm64 container
+image, the same workflow also runs `ios-bridge-rpc`. Its environment provides
+Python 3.13, `python3-dbus-fast`, `dbus-run-session`, Node.js, npm and GJS; the
+test installs the pinned Python and Node inputs offline from the prepared
+dependency cache. Both guest SDKs call the real NativeScript host through
+D-Bus and Cap'n Proto, including concurrent and reentrant callbacks. The
+calendar example reads synthetic EventKit events, including all-day records,
+native identifiers and date fields; its isolated Simulator owns their creation
+and removal. The
+fixture uses TCP in place of vsock and does not boot UML.
 
 The full sanitizer suites are separate (`macos-unit-asan-ubsan` with
 `unit-asan-ubsan`, `macos-unit-tsan` with `unit-tsan`). Every sanitizer preset

@@ -538,7 +538,8 @@ def check_wiring() -> list[str]:
 def check_app() -> int:
     """The app's files: headers, what the code must not touch, the manifest and the build file."""
     problems: list[str] = []
-    files = {path.relative_to(APP).as_posix(): path.read_text(encoding="utf-8") for path in sorted(APP.rglob("*")) if path.is_file()}
+    files = {path.relative_to(APP).as_posix(): path.read_text(encoding="utf-8")
+             for path in sorted(APP.rglob("*")) if path.is_file() and path.suffix != ".iml"}
     expected_files = {"Android.bp", "AndroidManifest.xml", *(f"src/com/kernarium/icons/{name}" for name in (*GLUE, *PLATFORM_FREE))}
     if set(files) != expected_files:
         problems.append(f"the app's files are {sorted(files)}, not {sorted(expected_files)}")

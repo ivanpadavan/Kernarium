@@ -31,6 +31,12 @@ passwordless session unlocks by swiping. After setting a personal password with
 The producer explicitly installs GNOME session/settings components and
 Squeekboard and audits every required session desktop entry and executable.
 
+When `KERNARIUM_IOS_BRIDGE_CACHE` names the prepared bridge dependency cache,
+the Phosh producer also installs the [native API framework](../../ios-bridge/README.md),
+its session agent and GTK calendar. The agent belongs to the `debian` user's
+session, and the calendar appears in the application list. This build requires
+npm on the producer host; dependency installation inside the image is offline.
+
 The minimal Debian product also auto-logs in on these three consoles, as root,
 with no initial password. It contains no Phosh or SSH server. Set a personal
 password with `passwd root` from the local console. The image-only CI workflow

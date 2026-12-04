@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Desktop Entry]
+Type=Application
+Name=iOS Calendar
+Comment=View your iPhone calendar
+Exec=gjs -m /usr/local/share/kernarium/ios-bridge/examples/calendar/calendar.js
+Icon=office-calendar
+Terminal=false
+Categories=Office;Calendar;
+StartupNotify=true

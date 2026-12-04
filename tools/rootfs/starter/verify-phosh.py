@@ -90,10 +90,28 @@ def main() -> None:
     conflict = read('/etc/systemd/system/greetd.service.d/console.conf')
     assert 'Conflicts=getty@tty1.service' in conflict
     assert 'gnome-session' in read('/usr/bin/phosh-session')
+    bridge = (root / 'usr/local/share/kernarium/ios-bridge/guest/agent.py').is_file()
+    if bridge:
+        for command in ('gjs', 'python3'):
+            executable(command)
+        guest('python3', '-c', 'import capnp, dbus_fast; from pathlib import Path; '
+              'capnp.load("/usr/local/share/kernarium/ios-bridge/schema/bridge.capnp", '
+              'imports=[str(Path(capnp.__file__).resolve().parent.parent)])')
+        guest('gjs', '-m', '/usr/local/share/kernarium/ios-bridge/guest/gjs.js')
+        guest('gjs', '-c', 'imports.gi.versions.Gtk = "4.0"; void imports.gi.Gtk;')
+        assert guest('systemctl', '--global', 'is-enabled', 'kernarium-ios-bridge.service') == 'enabled'
+        owner = guest('runuser', '-u', 'debian', '--', 'cat',
+                      '/etc/systemd/user/kernarium-ios-bridge.service.d/owner.conf')
+        assert 'ConditionUser=debian' in owner
+        calendar = configparser.ConfigParser(interpolation=None)
+        calendar.read_string(read('/usr/share/applications/org.linux-um-darwin.Calendar.desktop'))
+        assert calendar['Desktop Entry']['Type'] == 'Application'
+        assert (root / 'usr/local/share/kernarium/ios-bridge/examples/calendar/calendar.js').is_file()
     report = {'required_components': entries, 'local_account': 'debian, unlocked, no initial password',
               'console_autologin': ['ttyS0', 'hvc0', 'tty1'], 'ssh': 'owner keys only',
               'default_terminal': terminal_id, 'automatic_keyboard_requests': True, 'svg_icons': True,
               'initial_unlock': 'swipe without a password',
+              'ios_bridge': bridge,
               'boot_tests': 'pending'}
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))

@@ -13,6 +13,7 @@ from __future__ import annotations
 __import__("sys").dont_write_bytecode = True
 
 import argparse
+import importlib.util
 import os
 import subprocess
 import sys
@@ -642,6 +643,20 @@ def run_patch_addresses(checker: Checker, directory: Path) -> None:
             "the configured identity, the agent and diff context are not findings")
 
 
+def run_configured_patch_identity(checker: Checker) -> None:
+    spec = importlib.util.spec_from_file_location("portability_fixture", checker.checker)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    text = ("From: Maintainer <maintainer@example.invalid>\n"
+            "Signed-off-by: Maintainer <maintainer@example.invalid>\n"
+            "Cc: Other <other@example.invalid>\n" + PATCH_BODY)
+    result = module.scan_patch_addresses("dependencies/patches/own/Identity.patch", text,
+                                         "maintainer@example.invalid")
+    require([(finding.line, finding.rule) for finding in result] == [(3, "R7")],
+            f"Configured Git identity handling differs: {result}")
+
+
 def run_tree(checker: Checker, root: Path) -> None:
     for extra in ((), ("--no-denylist",)):
         result = checker.run("--source-root", str(root), *extra)
@@ -664,6 +679,7 @@ def main() -> int:
         checker = Checker(arguments.checker, directory / "home")
         run_fixture(checker, directory)
         run_patch_addresses(checker, directory)
+        run_configured_patch_identity(checker)
     # The tree runs use the invoking environment, as a developer's would.
     run_tree(Checker(arguments.checker, None), arguments.source_root)
     print("environment portability checker passed")

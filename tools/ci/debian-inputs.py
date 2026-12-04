@@ -21,6 +21,8 @@ GROUPS = {
                     'tools/rootfs/producer.sh'],
     'phosh': ['tools/rootfs/starter/products/debian-phosh.sh',
               'tools/rootfs/starter/products/debian-phosh/**',
+              'tools/ios-bridge/**', 'dependencies/ios-bridge/guest-archives.tsv',
+              'dependencies/ios-bridge/node/**',
               'tools/rootfs/starter/verify-phosh.py'],
     'minimal': ['tools/rootfs/starter/products/debian-minimal.sh'],
     'image-tools': ['tools/rootfs/starter/make-gpt-image.py',
@@ -38,6 +40,7 @@ GROUPS = {
                 'scripts/kernel-dsym-symbols.py', 'scripts/check-no-aot-diagnostics.py',
                 'scripts/check-software-renderer.py'],
     'app': ['Kernarium/Kernarium/**', 'GuestHost/**',
+            'tools/ios-bridge/runtime/objects.js', 'tools/ios-bridge/runtime/native-host.js',
             'Kernarium/Kernarium.xcodeproj/**', 'Kernarium/scripts/**'],
     'app-tests': ['Kernarium/KernariumTests/**', 'Kernarium/KernariumUITests/**'],
     'jit-ci': ['tools/ci/jit-unit-deps.py'],
@@ -55,6 +58,8 @@ GROUPS = {
 }
 
 DEPENDENCIES = {
+    'bridge': ('ios-bridge', ['dependencies/build-ios-bridge.py',
+        'dependencies/build-ios-bridge-metadata.py', 'dependencies/ios-bridge/**']),
     'gpu': ('apple-gpu-vulkan-experiment', [
         'dependencies/build-apple-gpu*.sh', 'dependencies/build-common.sh',
         'dependencies/bison2-grammar-shim.sh', 'dependencies/apple-gpu/**',

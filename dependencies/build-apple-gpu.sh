@@ -26,6 +26,7 @@ PLATFORM=macos
 # The one Apple GPU product names the source matrix, the prefix and the receipt.
 PRODUCT=apple-gpu-vulkan-experiment
 VERIFY_ONLY=0
+KEEP_FAILED_WORK=0
 
 fail()
 {
@@ -45,6 +46,7 @@ usage()
 		"  --work-root PATH     Build parent directory" \
 		"  --jobs NUMBER        Parallel build jobs (default: 8)" \
 		"  --verify-only        Verify an existing prefix" \
+		"  --keep-failed-work   Preserve an unsuccessful build's intermediate files" \
 		"  -h, --help           Show this help" \
 		"" \
 		"The build performs no network access. Run dependencies/prepare.sh" \
@@ -81,6 +83,10 @@ while [ "$#" -gt 0 ]; do
 		;;
 	--verify-only)
 		VERIFY_ONLY=1
+		shift
+		;;
+	--keep-failed-work)
+		KEEP_FAILED_WORK=1
 		shift
 		;;
 	-h|--help)
@@ -252,6 +258,11 @@ AR=$($XCRUN --sdk "$SDK_NAME" --find ar)
 NM=$($XCRUN --sdk "$SDK_NAME" --find nm)
 RANLIB=$($XCRUN --sdk "$SDK_NAME" --find ranlib)
 STRIP=$($XCRUN --sdk "$SDK_NAME" --find strip)
+if [ "$PLATFORM" != ios-simulator ]; then
+	# Fail before creating the isolated build: current Xcode installs Metal separately.
+	"$XCRUN" --sdk "$SDK_NAME" metal --version >/dev/null || \
+		fail "Metal Toolchain is required; install the Xcode Metal component first"
+fi
 
 # The build machine toolchain. On a native macOS build it is the same one; a
 # cross build additionally compiles Mesa's helper tools and the Venus protocol
@@ -270,12 +281,18 @@ TEMP_ROOT=$(mktemp -d "$WORK_ROOT/source-build.XXXXXX")
 STAGE=$(mktemp -d "$PREFIX_PARENT/.apple-gpu-prefix.XXXXXX")
 cleanup()
 {
+	cleanup_status=$?
+	if [ "$KEEP_FAILED_WORK" -eq 1 ] && [ "$cleanup_status" -ne 0 ]; then
+		printf '%s\n' "preserved GPU build: $TEMP_ROOT" "preserved GPU staging: $STAGE" >&2
+		return "$cleanup_status"
+	fi
 	if [ -n "${TEMP_ROOT:-}" ] && [ -d "$TEMP_ROOT" ]; then
 		rm -rf -- "$TEMP_ROOT"
 	fi
 	if [ -n "${STAGE:-}" ] && [ -d "$STAGE" ]; then
 		rm -rf -- "$STAGE"
 	fi
+	return "$cleanup_status"
 }
 trap cleanup EXIT HUP INT TERM
 

@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: user <redsool@gmail.com>
+Date: Fri, 4 Dec 2026 19:43:43 +0300
+Subject: [PATCH] Enter the cached context for embedded script evaluation
+
+---
+ NativeScript/runtime/ModuleInternal.mm | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/NativeScript/runtime/ModuleInternal.mm b/NativeScript/runtime/ModuleInternal.mm
+index bf0065641ef7da076d95711fa8e7243aa401a350..cd07993b99c87835df2889b96a3c1d21026a6754 100644
+--- a/NativeScript/runtime/ModuleInternal.mm
++++ b/NativeScript/runtime/ModuleInternal.mm
+@@ -1706,17 +1706,20 @@ throw NativeScriptException("Module evaluation interrupted by isolate terminatio
+   // Handle script compilation safely
+   Local<Script> script;
+   if (!ScriptCompiler::Compile(context, &source, options).ToLocal(&script)) {
+-    // Compilation failed - return empty MaybeLocal to indicate failure
+-    return MaybeLocal<Value>();
++    throw NativeScriptException(isolate, tc, "Script compilation failed");
+   }
+ 
+-  MaybeLocal<Value> result = script->Run(context);
++  Local<Value> result;
++  if (!script->Run(context).ToLocal(&result)) {
++    throw NativeScriptException(isolate, tc, "Script evaluation failed");
++  }
+   return result;
+ }
+ 
+ void ModuleInternal::RunScript(Isolate* isolate, std::string script) {
+   std::shared_ptr<Caches> cache = Caches::Get(isolate);
+   Local<Context> context = cache->GetContext();
++  Context::Scope context_scope(context);
+   Local<Object> globalObject = context->Global();
+   Local<Value> requireObj;
+   bool success = globalObject->Get(context, ToV8String(isolate, "require")).ToLocal(&requireObj);

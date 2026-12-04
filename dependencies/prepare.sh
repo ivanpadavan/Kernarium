@@ -21,11 +21,16 @@ VALIDATE_MANIFEST_ONLY=0
 RESOLVE_REPOSITORY=
 RESOLVE_REF=
 ARCHIVE_MANIFEST=
+RESOLVE_ARCHIVE_NAME=
+RESOLVE_ARCHIVE_URL=
 TAG_REPOSITORY=
 TAG_REF=
 TAG_OBJECT=
 TAG_COMMIT=
 TAG_CHECKOUT=
+NPM_PROJECT=
+RESOLVE_NPM_LOCK=0
+DOWNLOAD_TIMEOUT=300
 
 fail()
 {
@@ -39,8 +44,8 @@ usage()
 Usage: dependencies/prepare.sh [options]
 
 Options:
-  --product NAME  macos (default), ios-network, apple-gpu-vulkan-experiment,
-                  kernel-host-tools, x86-conformance, andarium-accessibility,
+  --product NAME  macos (default), ios-network, ios-storage, apple-gpu-vulkan-experiment,
+                  kernel-host-tools, ios-bridge, x86-conformance, andarium-accessibility,
                   or all
   --root PATH     Prepared source root (default: external/sources); a source
                   with paths that differ only by case needs a case-sensitive
@@ -48,12 +53,22 @@ Options:
   --cache PATH    Git cache (default: .build/dependency-cache)
   --verify        Verify prepared repositories without changing or fetching
   --no-fetch      Prepare only from commits already present in the Git cache
+  --download-timeout SECONDS
+                  Bound one archive transfer (default: 300, at most 3600)
   --recreate      Replace a clean prepared source of the same upstream whose
                   pinned commit or patch series changed
   --validate-manifest-only
                   Validate every source and patch-series identity only
   --archive-manifest PATH
                   Fetch SHA-256-pinned HTTPS archives into CACHE/archives
+  --resolve-archive NAME URL
+                  Fetch an HTTPS archive and print its name, URL and SHA-256
+                  as a manifest row for pinning; does not install its contents
+  --resolve-npm-lock PATH
+                  Generate the package lock for an exact-version npm project
+  --npm-project PATH
+                  Authenticate locked npm inputs into CACHE/npm; scripts and
+                  optional native packages are disabled, --no-fetch is offline
   --resolve-ref REPOSITORY REF
                   Print the object ID of one exact HTTPS branch/tag ref,
                   peeling annotated tags; use it to pin a source manifest
@@ -95,6 +110,11 @@ while [ "$#" -gt 0 ]; do
 		FETCH=0
 		shift
 		;;
+	--download-timeout)
+		[ "$#" -ge 2 ] || fail "--download-timeout requires seconds"
+		DOWNLOAD_TIMEOUT=$2
+		shift 2
+		;;
 	--recreate)
 		RECREATE=1
 		shift
@@ -114,6 +134,12 @@ while [ "$#" -gt 0 ]; do
 		RESOLVE_REF=$3
 		shift 3
 		;;
+	--resolve-archive)
+		[ "$#" -ge 3 ] || fail "--resolve-archive requires a name and URL"
+		RESOLVE_ARCHIVE_NAME=$2
+		RESOLVE_ARCHIVE_URL=$3
+		shift 3
+		;;
 	--materialize-tag)
 		[ "$#" -ge 6 ] || fail "--materialize-tag requires repository, ref, object, commit, and checkout"
 		TAG_REPOSITORY=$2
@@ -122,6 +148,13 @@ while [ "$#" -gt 0 ]; do
 		TAG_COMMIT=$5
 		TAG_CHECKOUT=$6
 		shift 6
+		;;
+	--npm-project|--resolve-npm-lock)
+		[ "$#" -ge 2 ] || fail "$1 requires a project directory"
+		[ -z "$NPM_PROJECT" ] || fail "npm preparation modes cannot be combined"
+		[ "$1" != --resolve-npm-lock ] || RESOLVE_NPM_LOCK=1
+		NPM_PROJECT=$2
+		shift 2
 		;;
 	-h|--help)
 		usage
@@ -134,6 +167,11 @@ done
 case "$PRODUCT" in
 *[!A-Za-z0-9._+-]*|'') fail "unsafe dependency product: $PRODUCT" ;;
 esac
+case "$DOWNLOAD_TIMEOUT" in
+''|*[!0-9]*) fail "archive download timeout must be a positive number of seconds" ;;
+esac
+[ "$DOWNLOAD_TIMEOUT" -gt 0 ] && [ "$DOWNLOAD_TIMEOUT" -le 3600 ] ||
+	fail "archive download timeout must be between 1 and 3600 seconds"
 
 sha256_file()
 {
@@ -143,6 +181,92 @@ sha256_file()
 		sha256sum "$1" | awk '{print $1}'
 	fi
 }
+
+if [ -n "$NPM_PROJECT" ]; then
+	[ -z "$ARCHIVE_MANIFEST" ] && [ -z "$RESOLVE_ARCHIVE_URL" ] &&
+		[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] &&
+		[ "$VERIFY_ONLY" -eq 0 ] || fail "npm preparation cannot be combined with another preparation mode"
+	[ "$RESOLVE_NPM_LOCK" -eq 0 ] || [ "$FETCH" -eq 1 ] || fail "npm lock discovery requires network access"
+	NPM_PROJECT=$(CDPATH= cd -- "$NPM_PROJECT" && pwd)
+	python3 - "$NPM_PROJECT" "$RESOLVE_NPM_LOCK" <<'PY_NPM'
+import json
+from pathlib import Path
+import re
+import sys
+import urllib.parse
+
+project = Path(sys.argv[1])
+package = json.loads((project / "package.json").read_text())
+for version in package.get("dependencies", {}).values():
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version):
+        raise SystemExit("npm project dependencies require exact versions")
+if sys.argv[2] == "0":
+    lock = json.loads((project / "package-lock.json").read_text())
+    if lock.get("lockfileVersion") != 3:
+        raise SystemExit("npm project requires a version-3 package lock")
+    for name, entry in lock["packages"].items():
+        if not name:
+            continue
+        url = urllib.parse.urlsplit(entry.get("resolved", ""))
+        if (url.scheme != "https" or url.hostname != "registry.npmjs.org" or
+                url.username or url.password or url.fragment or entry.get("link")):
+            raise SystemExit("npm inputs require pinned public HTTPS registry archives")
+        if not re.fullmatch(r"sha(?:256|512)-[A-Za-z0-9+/]+=*", entry.get("integrity", "")):
+            raise SystemExit("npm inputs require content integrity identities")
+PY_NPM
+	[ "$VALIDATE_MANIFEST_ONLY" -eq 0 ] || exit 0
+	mkdir -p -- "$CACHE_ROOT/npm"
+	npm_global_config="$CACHE_ROOT/npm/empty-global.npmrc"
+	[ ! -s "$npm_global_config" ] || fail "npm acquisition config must be empty"
+	touch "$npm_global_config"
+	if [ "$RESOLVE_NPM_LOCK" -eq 1 ]; then
+		npm --prefix "$NPM_PROJECT" --cache "$CACHE_ROOT/npm" \
+			--userconfig /dev/null --globalconfig "$npm_global_config" --registry https://registry.npmjs.org \
+			install --package-lock-only --ignore-scripts --omit=optional --no-audit --no-fund
+	else
+		npm_stage=$(mktemp -d "$CACHE_ROOT/.npm.XXXXXX")
+		trap 'rm -rf -- "$npm_stage"' EXIT HUP INT TERM
+		cp "$NPM_PROJECT/package.json" "$NPM_PROJECT/package-lock.json" "$npm_stage/"
+		npm_offline=
+		[ "$FETCH" -eq 1 ] || npm_offline=--offline
+		npm --prefix "$npm_stage" --cache "$CACHE_ROOT/npm" \
+			--userconfig /dev/null --globalconfig "$npm_global_config" --registry https://registry.npmjs.org \
+			ci --ignore-scripts --omit=optional --no-audit --no-fund $npm_offline
+	fi
+	exit 0
+fi
+
+if [ -n "$RESOLVE_ARCHIVE_NAME" ] || [ -n "$RESOLVE_ARCHIVE_URL" ]; then
+	[ "$FETCH" -eq 1 ] && [ "$VERIFY_ONLY" -eq 0 ] &&
+		[ "$VALIDATE_MANIFEST_ONLY" -eq 0 ] && [ -z "$ARCHIVE_MANIFEST" ] &&
+		[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] ||
+		fail "--resolve-archive cannot be combined with another preparation mode"
+	python3 - "$RESOLVE_ARCHIVE_NAME" "$RESOLVE_ARCHIVE_URL" <<'PY_RESOLVE_ARCHIVE'
+import re
+import sys
+import urllib.parse
+
+name, url = sys.argv[1:]
+parsed = urllib.parse.urlsplit(url)
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+%~-]*", name) or name == "name":
+    raise SystemExit("unsafe dependency archive name")
+if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
+        parsed.password or parsed.fragment or any(c.isspace() for c in url)):
+    raise SystemExit("dependency archives require HTTPS URLs without credentials")
+PY_RESOLVE_ARCHIVE
+	mkdir -p -- "$CACHE_ROOT/archives"
+	temporary_archive=$(mktemp "$CACHE_ROOT/archives/.discovery.XXXXXX")
+	trap 'rm -f -- "$temporary_archive"' EXIT HUP INT TERM
+	curl --fail --location --proto '=https' --proto-redir '=https' \
+		--retry 3 --connect-timeout 15 --max-time "$DOWNLOAD_TIMEOUT" \
+		--output "$temporary_archive" "$RESOLVE_ARCHIVE_URL" ||
+		fail "dependency archive discovery failed"
+	archive_sha256=$(sha256_file "$temporary_archive")
+	mv -f -- "$temporary_archive" \
+		"$CACHE_ROOT/archives/$archive_sha256-$RESOLVE_ARCHIVE_NAME"
+	printf '%s\t%s\t%s\n' "$RESOLVE_ARCHIVE_NAME" "$RESOLVE_ARCHIVE_URL" "$archive_sha256"
+	exit 0
+fi
 
 if [ -n "$ARCHIVE_MANIFEST" ]; then
 	[ -z "$RESOLVE_REPOSITORY" ] && [ -z "$TAG_REPOSITORY" ] ||
@@ -190,7 +314,7 @@ PY_ARCHIVES
 				fail "dependency archive is absent: $archive"
 			temporary_archive=$(mktemp "$CACHE_ROOT/archives/.archive.XXXXXX")
 			if ! curl --fail --location --proto '=https' --proto-redir '=https' \
-				--retry 3 --connect-timeout 15 --max-time 300 \
+				--retry 3 --connect-timeout 15 --max-time "$DOWNLOAD_TIMEOUT" \
 				--output "$temporary_archive" "$archive_url"; then
 				rm -f -- "$temporary_archive"
 				fail "dependency archive download failed: $archive_name"

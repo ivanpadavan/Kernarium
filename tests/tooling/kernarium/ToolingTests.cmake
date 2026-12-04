@@ -135,6 +135,13 @@ uml_add_tooling_test(
     TIMEOUT 120)
 
 uml_add_tooling_test(
+    NAME kernarium-bundled-phosh
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_bundled_phosh.py
+    LABELS kernarium
+    TIMEOUT 240)
+
+uml_add_tooling_test(
     NAME kernarium-payload-removal
     COMMAND ${Python3_EXECUTABLE} -B
         ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_payload_removal.py

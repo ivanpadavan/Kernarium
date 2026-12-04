@@ -45,8 +45,8 @@ RULES = {
     "R6": "agent-session: a Claude-Session: trailer at the start of a line, "
     "which links a private coding session (never allowlisted; patch export "
     "drops it)",
-    "R7": "patch-address: an email address other than a GitHub noreply "
-    "address (the configured Git identity's) or the agent co-author's, in "
+    "R7": "patch-address: an email address other than the configured Git "
+    "identity's, a GitHub noreply address or the agent co-author's, in "
     "the header or message of a patch under dependencies/patches or "
     "android/lineage-24/patches; an outside contributor's own patches are "
     "allowed series by series, on their From: line only (patches of carried "
@@ -507,11 +507,13 @@ def patch_header_lines(text: str) -> Iterable[tuple[int, str]]:
             yield number, line
 
 
-def scan_patch_addresses(path: str, text: str) -> list[Finding]:
+def scan_patch_addresses(path: str, text: str, own_address: str) -> list[Finding]:
     found = []
     for number, line in patch_header_lines(text):
         for match in ADDRESS.finditer(line):
             domain = match.group("domain").lower()
+            if match.group(0).casefold() == own_address:
+                continue
             if not any(domain == allowed or domain.endswith("." + allowed) for allowed in PATCH_ADDRESS_DOMAINS):
                 found.append(Finding("R7", path, number, excerpt_of(line), line))
                 break
@@ -540,7 +542,7 @@ def scan_denylist(scan: FileScan, denylist: list[DenyEntry]) -> None:
 
 
 def scan_file(
-    root: Path, path: str, denylist: list[DenyEntry]
+    root: Path, path: str, denylist: list[DenyEntry], own_address: str
 ) -> list[Finding]:
     location = root / path
     try:
@@ -555,7 +557,7 @@ def scan_file(
     numbers: list[int] | None = None
     addresses: list[Finding] = []
     if PATCH_ADDRESS_FILES.match(path) and path not in SELF_PATHS:
-        addresses = scan_patch_addresses(path, text)
+        addresses = scan_patch_addresses(path, text, own_address)
     if path.endswith(".patch"):
         kept = list(patch_lines(text))
         numbers = [number for number, _ in kept]
@@ -592,17 +594,17 @@ def apply_allowlist(
     return remaining, used
 
 
-_WORKER: tuple[Path, list[DenyEntry]] | None = None
+_WORKER: tuple[Path, list[DenyEntry], str] | None = None
 
 
-def _initialize_worker(root: Path, denylist: list[DenyEntry]) -> None:
+def _initialize_worker(root: Path, denylist: list[DenyEntry], own_address: str) -> None:
     global _WORKER
-    _WORKER = (root, denylist)
+    _WORKER = (root, denylist, own_address)
 
 
 def _scan_in_worker(path: str) -> list[Finding]:
     assert _WORKER is not None
-    return scan_file(_WORKER[0], path, _WORKER[1])
+    return scan_file(_WORKER[0], path, _WORKER[1], _WORKER[2])
 
 
 def scan_all(
@@ -617,20 +619,27 @@ def scan_all(
             return 0
 
     ordered = sorted(names, key=size, reverse=True)
+    identity = subprocess.run(
+        ["git", "-C", str(root), "var", "GIT_AUTHOR_IDENT"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, timeout=10, check=False,
+    )
+    address = ADDRESS.search(identity.stdout) if identity.returncode == 0 else None
+    own_address = address.group(0).casefold() if address else ""
     workers = min(MAXIMUM_WORKERS, os.cpu_count() or 1)
     if workers > 1 and len(ordered) > 64:
         try:
             with ProcessPoolExecutor(
                 max_workers=workers,
                 initializer=_initialize_worker,
-                initargs=(root, denylist),
+                initargs=(root, denylist, own_address),
             ) as pool:
                 results = list(pool.map(_scan_in_worker, ordered, chunksize=16))
             return [finding for batch in results for finding in batch]
         except (OSError, BrokenProcessPool):
             pass
     return [
-        finding for name in ordered for finding in scan_file(root, name, denylist)
+        finding for name in ordered for finding in scan_file(root, name, denylist, own_address)
     ]
 
 

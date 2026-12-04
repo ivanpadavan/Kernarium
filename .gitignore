@@ -29,6 +29,7 @@ compile_commands.json
 .vscode/
 xcuserdata/
 *.xcuserstate
+*.iml
 *.swp
 *.swo
 *~
@@ -54,6 +55,8 @@ CMakeUserPresets.json
 # documents its settings and file names.
 /GuestHost/Config/Signing.local.xcconfig
 /GuestHost/Config/Update.local.xcconfig
+/Kernarium/Kernarium/EmbeddedPhosh.bundle/
+/Kernarium/Kernarium/KernariumNativeBridgeResources.bundle/
 /Andarium/Config/*.local.xcconfig
 /Andarium/Config/Local/
 

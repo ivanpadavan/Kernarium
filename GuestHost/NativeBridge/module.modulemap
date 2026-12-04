@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+framework module KernariumNativeBridge {
+    umbrella header "KernariumNativeBridge.h"
+    export *
+    module * { export * }
+    link "c++"
+    link framework "Foundation"
+    link framework "UIKit"
+    link framework "CoreFoundation"
+    link framework "QuartzCore"
+    link framework "MobileCoreServices"
+    link framework "EventKit"
+}

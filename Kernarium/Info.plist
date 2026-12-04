@@ -6,6 +6,8 @@
 	<string>27.0</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Kernarium records from the microphone only when you turn on Microphone in Emulator settings, so that programs in the guest can use it.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>The iOS Calendar application in your Linux desktop reads your calendars and events when you open it.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

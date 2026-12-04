@@ -1,0 +1,22 @@
+{
+  "start": 1893456000000,
+  "end": 1893542400000,
+  "events": [
+    {
+      "title": "Day off",
+      "start": 1893456000000,
+      "end": 1893542399000,
+      "allDay": true,
+      "calendar": "Kernarium Fixture",
+      "location": ""
+    },
+    {
+      "title": "Встреча 📅",
+      "start": 1893484800000,
+      "end": 1893486600000,
+      "allDay": false,
+      "calendar": "Kernarium Fixture",
+      "location": "Test room"
+    }
+  ]
+}

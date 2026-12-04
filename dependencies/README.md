@@ -21,6 +21,8 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 | `macos` | `build.sh` |
 | `apple-gpu-vulkan-experiment` | `build-apple-gpu.sh --platform macos\|ios\|ios-simulator` |
 | `ios-network` | `build-ios-network.sh --platform ios\|ios-simulator` |
+| `ios-storage` | `build-ios-storage.sh` |
+| `ios-bridge` | `build-ios-bridge.py --platform macos\|ios\|ios-simulator` |
 | `kernel-host-tools` | `build-kernel-host-tools.sh`, after `prepare.sh --archive-manifest kernel-host-tools/archives.tsv` |
 | `x86-conformance` | none: prepared only |
 | `andarium-accessibility` | none: prepared only |
@@ -39,6 +41,17 @@ script below; per-platform contracts are under [`platforms/`](platforms).
   packaging requires them, so rebuild an older prefix without symbols before
   archiving an application.
 - `ios-network`: the iOS GLib/libslirp network closure.
+- `ios-storage`: the file-only GPT fdisk core as device and Simulator static
+  framework slices. Kernarium uses it to verify and grow its persistent disk.
+- `ios-bridge`: static Cap'n Proto libraries and native schema tools for the
+  build host, and NativeScript with V8 in lite mode for the iOS products.
+  The prefix carries the pinned SDK metadata. NativeScript's maintained
+  [series](patches/nativescript-ios/series.tsv) owns the embedded script
+  entry point's V8 context and exception delivery.
+  `build-ios-bridge-metadata.py` builds the host metadata generator from the
+  same pinned source and the LLVM archives in
+  [`ios-bridge/metadata-archives.tsv`](ios-bridge/metadata-archives.tsv).
+  The app-layer adapter owns the SDK-specific bindings it places in resources.
 - `kernel-host-tools`: pahole and the static libelf the Darwin kernel build
   uses for BTF, at `.build/dependencies/kernel-host-tools`; patch-managed
   Darwin ports that run only on the build host.
@@ -73,6 +86,14 @@ Package Manager. It is not part of the emulator dependency prefixes.
 fetches pinned commits into the local cache and creates verified prepared
 repositories. All build scripts are offline.
 
+The guest bridge's Python archive is pinned in
+[`ios-bridge/guest-archives.tsv`](ios-bridge/guest-archives.tsv), and its Node
+inputs in [`ios-bridge/node/`](ios-bridge/node/). `prepare.sh --npm-project`
+authenticates the locked registry archives into the private npm cache with
+package scripts and optional native addons disabled. Consumers install from
+that cache offline using the same lock. `--resolve-npm-lock` discovers a new
+lock for exact dependency versions; it does not install a runtime prefix.
+
 Use `--no-fetch` for offline preparation and `--verify` or `--verify-only` for
 read-only checks; each script's `--help` owns paths and options. A build
 verifies its inputs before it creates anything. Two prerequisites cannot be
@@ -103,6 +124,8 @@ Additional build-only archives use
 [`kernel-host-tools/archives.tsv`](kernel-host-tools/archives.tsv) and
 [`llvm/archives.tsv`](llvm/archives.tsv). `--resolve-ref` and
 `--materialize-tag` discover and pin a release tag's immutable identity.
+`--resolve-archive` downloads an HTTPS input into the cache and prints a
+manifest row with its SHA-256 identity for pinning.
 
 ## No build-host paths
 

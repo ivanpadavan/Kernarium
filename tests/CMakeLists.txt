@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+if(UML_TEST_IOS_BRIDGE)
+    add_subdirectory(integration/ios_bridge)
+endif()
+
 # Instruction assets are build outputs shared by unit and tooling consumers.
 if(UML_BUILD_UNIT_TESTS OR UML_BUILD_TOOLING_TESTS)
     add_subdirectory(unit/arm64/corpus)
