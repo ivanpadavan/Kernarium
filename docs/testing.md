@@ -99,6 +99,13 @@ cmake --workflow --preset check-unit-census # after a gadget cache or census cha
 prefix and an installed iOS 26 or newer Simulator runtime. It creates and
 deletes its own simulator and exercises the real NativeScript adapter,
 Foundation references, primitive values, callbacks, errors and context closure.
+When `UML_IOS_BRIDGE_TEST_PEER_IMAGE` names a prepared Debian 13 arm64 container
+image, the same workflow also runs `ios-bridge-rpc`. Its environment provides
+Python 3.13, `python3-dbus-fast`, `dbus-run-session`, Node.js, npm and GJS; the
+test installs the pinned Python and Node inputs offline from the prepared
+dependency cache. Both guest SDKs call the real NativeScript host through
+D-Bus and Cap'n Proto, including concurrent and reentrant callbacks. The
+fixture uses TCP in place of vsock and does not boot UML.
 
 The full sanitizer suites are separate (`macos-unit-asan-ubsan` with
 `unit-asan-ubsan`, `macos-unit-tsan` with `unit-tsan`). Every sanitizer preset

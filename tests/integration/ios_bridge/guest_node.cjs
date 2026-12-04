@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+'use strict';
+const { connect } = require(process.env.KERNARIUM_BRIDGE_TEST_PREFIX + '/guest/node.cjs');
+const cases = require('./guest_cases.js');
+const action = process.argv[3] === '--disconnect' ? cases.disconnect : cases.run;
+action(connect, process.argv[2], () => console.log('IOS_BRIDGE_DISCONNECT_READY'))
+  .then(() => console.log('IOS_BRIDGE_NODE_OK'), error => {
+  console.error(error);
+  process.exitCode = 1;
+});

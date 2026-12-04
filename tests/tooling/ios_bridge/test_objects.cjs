@@ -90,8 +90,8 @@ test("references from another client cannot become plain argument data", async (
   try {
     const one = await first.create("counter", source);
     const two = await second.create("counter", source);
-    assert.throws(() => one.echo(two), /another bridge client/);
-    assert.throws(() => one.echo({ nested: two }), /another bridge client/);
+    await assert.rejects(one.echo(two), /another bridge client/);
+    await assert.rejects(one.echo({ nested: two }), /another bridge client/);
     assert.equal(await one.add(1), 1);
   } finally { first.close(); second.close(); }
 });
@@ -136,13 +136,13 @@ test("release and disconnection invalidate references and pending results", asyn
   const { client, runtime } = connection();
   const counter = await client.create("counter", source);
   await client.release(counter);
-  assert.throws(() => counter.add(1), /released/);
+  await assert.rejects(counter.add(1), /released/);
   const other = await client.create("counter", source);
   const pending = other.delayed(1);
   runtime.close();
   await assert.rejects(pending, { name: "ContextClosedError" });
   client.close();
-  assert.throws(() => other.add(1), /released/);
+  await assert.rejects(other.add(1), /released/);
   await assert.rejects(client.create("counter", source), /closed/);
 });
 
@@ -179,10 +179,11 @@ test("closing the client rejects an unanswered call and ignores a late reply", a
     const pending = counter.add(1);
     await Promise.resolve();
     assert.equal(typeof answer, "function");
-    client.close();
-    await assert.rejects(pending, /closed/);
+    const disconnected = new Error("The transport disconnected");
+    client.close(disconnected);
+    await assert.rejects(pending, error => error === disconnected);
     answer({ result: { kind: "reference", id: 100, callable: false } });
-    assert.throws(() => counter.add(2), /released/);
+    await assert.rejects(counter.add(2), /released/);
     await assert.rejects(client.create("other", source), /closed/);
   } finally { client.close(); runtime.close(); }
 });

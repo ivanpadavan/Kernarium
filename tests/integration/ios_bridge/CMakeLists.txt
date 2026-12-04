@@ -20,4 +20,13 @@ uml_add_integration_test(NAME ios-bridge-native
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_native.py"
         --app-executable "$<TARGET_FILE:KernariumBridgeProbe>"
     LABELS "kernarium;bridge;apple-package"
-    TIMEOUT 420)
+    TIMEOUT 660)
+set(UML_IOS_BRIDGE_TEST_PEER_IMAGE "" CACHE STRING "Prepared Debian arm64 image for guest SDK interoperability")
+if(UML_IOS_BRIDGE_TEST_PEER_IMAGE)
+    uml_add_integration_test(NAME ios-bridge-rpc
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_native.py"
+            --app-executable "$<TARGET_FILE:KernariumBridgeProbe>"
+            --rpc-image "${UML_IOS_BRIDGE_TEST_PEER_IMAGE}"
+        LABELS "kernarium;bridge;apple-package"
+        TIMEOUT 840)
+endif()

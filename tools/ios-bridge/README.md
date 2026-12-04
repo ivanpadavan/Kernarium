@@ -22,7 +22,28 @@ They are registered as `ios-bridge-objects` when Node.js is available in
 the [tooling workflow](../../docs/testing.md).
 
 The [native adapter](../../GuestHost/NativeBridge/README.md) embeds the pinned
-NativeScript runtime and SDK metadata. Its Simulator probe exercises real
-Foundation objects, callbacks, native errors and context closure. The
-[framework plan](../../research/native-ios-bridge.md) describes the guest
-transport and application examples.
+NativeScript runtime and SDK metadata. `schema/bridge.capnp` owns the host/guest
+RPC contract. The iOS host initiates a vsock connection to `guest/agent.py`,
+which publishes the service on the Linux user's session D-Bus. Each SDK client
+owns a context and callback endpoint; the agent binds both to its authenticated
+unique bus name. Application exit, explicit close and host disconnect release
+the context. Cap'n Proto and D-Bus own message framing and reply correlation.
+
+`guest/node.cjs` and `guest/gjs.js` expose `connect`, then the shared client's
+operations and `createFile` for loading a bundled CommonJS class. The Node
+adapter consumes the private locked npm inputs; GJS uses GIO's D-Bus support.
+The agent requires the pinned pycapnp wheel and Debian's `python3-dbus-fast`.
+The agent and the Apple application must run as one trusted native API domain;
+uploaded modules execute with the application's native permissions.
+
+`install-guest.py` installs the framework and its authenticated Python/Node
+closure into a fresh Debian 13 arm64 producer root without network access.
+It also installs the user service; the image producer enables that service in
+the single guest user session that owns the host's vsock link. GJS, Python,
+`python3-dbus-fast` and the session bus come from the guest's Debian packages.
+
+The Simulator interoperability probe runs both guest SDKs in Debian against
+real Foundation objects through the production RPC adapters. Its test-only TCP
+socket replaces vsock; it does not qualify UML boot or the device IPA. See the
+[testing contract](../../docs/testing.md) and
+[framework plan](../../research/native-ios-bridge.md).

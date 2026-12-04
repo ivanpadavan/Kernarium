@@ -101,21 +101,21 @@
           if (member === "then") return undefined;
           if (member === Symbol.toStringTag) return "RemoteObject";
           if (typeof member === "symbol") return undefined;
-          if (member === "$get") return key => {
+          if (member === "$get") return async key => {
             active();
             return request({ op: "get", target: info.id, member: String(key) });
           };
-          if (member === "$set") return (key, value) => {
+          if (member === "$set") return async (key, value) => {
             active();
             return request({ op: "set", target: info.id, member: String(key), value: encode(value) });
           };
-          return (...args) => {
+          return async (...args) => {
             active();
             return request({ op: "call", target: info.id, member, args: args.map(arg => encode(arg)) });
           };
         },
         set() { throw new TypeError("Use await object.$set(name, value)"); },
-        apply(_, __, args) {
+        async apply(_, __, args) {
           active();
           return request({ op: "invoke", target: info.id, args: args.map(arg => encode(arg)) });
         },
@@ -155,7 +155,7 @@
           args: args.map(arg => encode(arg)),
         });
       },
-      copy(value) { return request({ op: "copy", target: handle(value).id }); },
+      async copy(value) { return request({ op: "copy", target: handle(value).id }); },
       async release(value) {
         const state = handle(value);
         await request({ op: "release", target: state.id });
@@ -166,10 +166,10 @@
         if (closed || !callbacks.has(id)) throw new Error("Unknown callback or closed context");
         return encode(await callbacks.get(id)(...args.map(decode)));
       },
-      close() {
+      close(reason = new Error("The bridge client is closed")) {
         if (closed) return;
         closed = true;
-        for (const cancel of pending) cancel(new Error("The bridge client is closed"));
+        for (const cancel of pending) cancel(reason);
         pending.clear();
         for (const proxy of references.values()) handles.get(proxy).released = true;
         references.clear();

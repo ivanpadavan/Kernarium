@@ -14,5 +14,12 @@ deliver local JavaScript replies to the adapter; native completions run after
 the originating JavaScript invocation returns. Transport belongs to the
 framework and does not expose Objective-C objects across threads.
 
+`BridgeConnection` consumes the runtime's connected vsock stream and owns a
+Cap'n Proto RPC loop on its I/O thread. Capability leases close native contexts
+when a peer releases them or disconnects. Reverse calls marshal through that
+loop; native execution and disconnection completion stay on the main thread.
+The guest's [session agent and SDKs](../../tools/ios-bridge/README.md) own the
+other endpoint.
+
 `dependencies/build-ios-bridge.py` builds and verifies the private static
 prefix. CMake's `ios-bridge-simulator` preset owns the native adapter probe.

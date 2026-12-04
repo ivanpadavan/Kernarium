@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "NativeScriptHost.h"
+#import "BridgeConnection.h"
 #import <UIKit/UIKit.h>
+#include <arpa/inet.h>
 #include <cstdio>
 #include <cstdlib>
+#include <sys/socket.h>
+#include <unistd.h>
 
 namespace {
 NSString *encode(id value) {
@@ -41,15 +45,36 @@ void fail(NSString *message) {
 }
 @end
 
+@interface ProbeHost : KernariumNativeScriptHost
+@property(nonatomic, readonly) NSUInteger activeContexts;
+@end
+@implementation ProbeHost {
+    NSMutableSet<NSNumber *> *_contexts;
+}
+- (uint64_t)openContextWithCallback:(KernariumBridgeCallback)callback {
+    uint64_t identifier = [super openContextWithCallback:callback];
+    if (!_contexts) _contexts = [NSMutableSet new];
+    if (identifier) [_contexts addObject:@(identifier)];
+    return identifier;
+}
+- (void)closeContext:(uint64_t)identifier {
+    [super closeContext:identifier];
+    [_contexts removeObject:@(identifier)];
+}
+- (NSUInteger)activeContexts { return _contexts.count; }
+@end
+
 @interface KernariumBridgeProbe : UIResponder <UIApplicationDelegate>
 @end
 @implementation KernariumBridgeProbe {
-    KernariumNativeScriptHost *_host;
+    ProbeHost *_host;
+    KernariumBridgeConnection *_connection;
     NSArray<NSDictionary *> *_cases;
     uint64_t _context;
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    std::fprintf(stderr, "IOS_BRIDGE_PROBE_START\n");
     (void)application;
     (void)options;
     NSError *error = nil;
@@ -57,11 +82,45 @@ void fail(NSString *message) {
     KernariumNativeScriptHost *missing = [[KernariumNativeScriptHost alloc]
         initWithResources:[resources URLByAppendingPathComponent:@"missing"] error:&error];
     if (missing || !error) fail(@"Missing resources did not fail cleanly");
-    _host = [[KernariumNativeScriptHost alloc] initWithResources:resources error:&error];
+    _host = [[ProbeHost alloc] initWithResources:resources error:&error];
     if (!_host) fail(error.localizedDescription);
     KernariumNativeScriptHost *duplicate = [[KernariumNativeScriptHost alloc]
         initWithResources:resources error:&error];
     if (duplicate) fail(@"A second NativeScript host was accepted");
+    NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
+    NSUInteger rpc = [arguments indexOfObject:@"--rpc-port"];
+    if (rpc != NSNotFound) {
+        if (rpc + 1 >= arguments.count) fail(@"Missing test RPC port");
+        const NSInteger port = arguments[rpc + 1].integerValue;
+        if (port <= 0 || port > 65535) fail(@"Invalid test RPC port");
+        // Only this test fixture uses TCP. Production consumes the runtime's
+        // connected vsock descriptor through the same connection adapter.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            int descriptor = ::socket(AF_INET, SOCK_STREAM, 0);
+            if (descriptor < 0) fail(@"Could not create fixture socket");
+            timeval bound{10, 0};
+            ::setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &bound, sizeof(bound));
+            sockaddr_in address{};
+            address.sin_family = AF_INET;
+            address.sin_port = htons(static_cast<uint16_t>(port));
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            if (::connect(descriptor, reinterpret_cast<sockaddr *>(&address), sizeof(address)))
+                fail(@"Could not connect to Linux RPC fixture");
+            dispatch_async(dispatch_get_main_queue(), ^{
+                _connection = [[KernariumBridgeConnection alloc] initWithHost:_host
+                    connectedSocket:descriptor disconnected:^(NSError *failure) {
+                        if (failure) fail(failure.localizedDescription);
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (_host.activeContexts) fail(@"Native contexts survived the RPC disconnect");
+                            std::puts("IOS_BRIDGE_RPC_OK");
+                            std::fflush(stdout);
+                            std::exit(0);
+                        });
+                    }];
+            });
+        });
+        return YES;
+    }
     _context = [_host openContextWithCallback:^(uint64_t callback, NSString *args,
                                                KernariumBridgeReply completion) {
         if (![decode(args) isEqual:@[number(@"7")]]) fail(@"Wrong callback arguments");
@@ -118,6 +177,7 @@ void fail(NSString *message) {
 }
 
 - (void)step:(NSUInteger)index {
+    std::fprintf(stderr, "IOS_BRIDGE_NATIVE_STEP %lu\n", (unsigned long)index);
     if (index == _cases.count) {
         [_host requestJSON:encode(call(@"pending")) context:_context reply:^(NSString *reply) {
             if (![decode(reply)[@"error"][@"name"] isEqual:@"ContextClosedError"])

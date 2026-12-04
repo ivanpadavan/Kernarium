@@ -394,7 +394,7 @@
       "name": "ios-bridge-simulator",
       "inherits": "test-defaults",
       "configurePreset": "ios-bridge-simulator",
-      "filter": {"include": {"name": "^ios-bridge-native$"}},
+      "filter": {"include": {"name": "^ios-bridge-(native|rpc)$"}},
       "execution": {"jobs": 1}
     },
     {
