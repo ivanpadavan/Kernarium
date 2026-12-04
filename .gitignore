@@ -29,6 +29,7 @@ compile_commands.json
 .vscode/
 xcuserdata/
 *.xcuserstate
+*.iml
 *.swp
 *.swo
 *~
