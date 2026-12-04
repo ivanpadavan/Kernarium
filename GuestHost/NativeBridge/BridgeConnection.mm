@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "BridgeConnection.h"
+#import "NativeScriptHost.h"
 
 #include "bridge.capnp.h"
 #include <capnp/rpc-twoparty.h>

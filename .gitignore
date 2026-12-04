@@ -56,6 +56,7 @@ CMakeUserPresets.json
 /GuestHost/Config/Signing.local.xcconfig
 /GuestHost/Config/Update.local.xcconfig
 /Kernarium/Kernarium/EmbeddedPhosh.bundle/
+/Kernarium/Kernarium/KernariumNativeBridgeResources.bundle/
 /Andarium/Config/*.local.xcconfig
 /Andarium/Config/Local/
 

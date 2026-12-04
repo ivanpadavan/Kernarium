@@ -162,6 +162,14 @@
       }
     },
     {
+      "name": "ios-bridge-device",
+      "displayName": "NativeScript bridge iOS framework",
+      "inherits": "ios-device",
+      "cacheVariables": {
+        "UML_BUILD_IOS_BRIDGE": true
+      }
+    },
+    {
       "name": "ios-bridge-simulator",
       "displayName": "NativeScript bridge Simulator probe",
       "inherits": "ios-simulator",

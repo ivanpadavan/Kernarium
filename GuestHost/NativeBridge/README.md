@@ -28,3 +28,7 @@ the frameworks imported by `metadata.h`: Foundation, UIKit and EventKit.
 An application adds a native framework to those imports and its link closure;
 application modules add no class-specific bridge wrappers.
 CMake's `ios-bridge-simulator` preset owns the native adapter probe.
+The `ios-bridge-framework` target assembles the static framework and its SDK
+resource bundle. `Kernarium/scripts/package-ios-bridge.py` packages the selected
+device and Simulator slices for the application; CMake owns their complete
+source and static-library closure.

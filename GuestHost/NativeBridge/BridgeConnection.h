@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
-#import "NativeScriptHost.h"
+#import <Foundation/Foundation.h>
+
+@class KernariumNativeScriptHost;
 
 NS_ASSUME_NONNULL_BEGIN
 
