@@ -396,6 +396,10 @@ the Simulator `HostVideoEncoderTests` skip and `HostGraphicsStackTests` states
 the software renderer's contract. `KernariumAutomation` is the iPad's
 automation host.
 
+`kernarium-guest-session` checks Wayland clipboard revisions and bounded
+observation without a guest. Hosted `GuestClipboardTests` and
+`GuestDisplayTests` cover text synchronization races and native paste delivery.
+
 `kernarium-device-framework-symbols` and `kernarium-device-framework-embed`
 (tooling) cover the device-only embed script, and `kernarium-host-stop-paths`
 (tooling) pins the call sites through which the application ends a running

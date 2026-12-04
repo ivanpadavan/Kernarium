@@ -160,9 +160,12 @@ next launch. Growth verifies a sparse copy before atomically replacing the
 disk; the boot ramdisk then expands ext4. A failure leaves the original disk
 available to boot.
 
-In graphical mode, explicit clipboard actions transfer text between iOS and
-the guest's Wayland clipboard through the image's host-only session service.
-They never type into the guest. The key panel offers latched modifiers and
+While a Linux guest is in front, text copies synchronize between the iOS
+pasteboard and the Wayland clipboard through the image's host-only session
+service. Native Paste waits for delivery before sending the guest's paste
+shortcut; clipboard synchronization never types text or submits a command.
+iOS controls permission to read text copied in another application.
+The key panel offers latched modifiers and
 special keys and releases modifiers on a view-mode change. A long press in the
 serial console opens native text selection for the current scroll position;
 terminal grid changes reach the guest's serial TTY through the same service.

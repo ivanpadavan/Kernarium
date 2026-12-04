@@ -269,8 +269,7 @@ struct DebianMobileTests {
         let toGuest = "touch /home/debian/.clipboard-must-not-run\nКириллица: «кавычки», 'single', \"double\"\r\nПоследняя строка\n"
         let clipboard = GuestClipboard()
         UIPasteboard.general.string = toGuest
-        await clipboard.phoneToGuest()
-        try #require(clipboard.message == "Text copied to the Debian clipboard.", "\(clipboard.message ?? "No result")")
+        try #require(await clipboard.synchronize())
         let received = try await GuestSession.request(GuestSessionRequest(operation: "clipboard-read"))
         #expect(Array((received.text ?? "").utf8) == Array(toGuest.utf8))
         let fromGuest = "Debian → iPhone\n'Одинарные', \"двойные\"\r\nЕщё строка\n\n"
@@ -279,8 +278,7 @@ struct DebianMobileTests {
                           "WAYLAND_DISPLAY=$(find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' -printf '%f\\n' | head -n 1) wl-copy && " +
                           "test ! -e /home/debian/.clipboard-must-not-run && printf 'NATIVE_%s_READY\\n' clipboard",
                           marker: "NATIVE_clipboard_READY", output: output)
-        await clipboard.guestToPhone()
-        try #require(clipboard.message == "Text copied to the iPhone clipboard.", "\(clipboard.message ?? "No result")")
+        try #require(await clipboard.synchronize())
         #expect(Array((UIPasteboard.general.string ?? "").utf8) == Array(fromGuest.utf8))
         print("MOBILE_PROOF: native iOS clipboard and real Wayland clipboard preserved exact UTF-8 in both directions without executing copied commands")
     }
