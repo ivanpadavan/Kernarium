@@ -9,45 +9,6 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DebianAppTests {
-    private actor ClipboardPeer {
-        var text = ""
-        var operations: [String] = []
-        func exchange(_ request: GuestSessionRequest) -> GuestSessionReply {
-            operations.append(request.operation)
-            if request.operation == "clipboard-write" { text = request.text ?? "" }
-            return GuestSessionReply(version: 1, ok: true, text: text)
-        }
-    }
-
-    @Test
-    func explicitClipboardActionsPreserveTextWithoutSendingTerminalInput() async {
-        let original = UIPasteboard.general.string
-        defer { UIPasteboard.general.string = original }
-        let text = "Кириллица и «кавычки»\n'одинарные' и \"двойные\"\r\nПоследняя строка\n"
-        let peer = ClipboardPeer()
-        let clipboard = GuestClipboard(exchange: { await peer.exchange($0) })
-        UIPasteboard.general.string = text
-        await clipboard.phoneToGuest()
-        UIPasteboard.general.string = "different text"
-        await clipboard.guestToPhone()
-        #expect(UIPasteboard.general.string == text)
-        let operations = await peer.operations
-        #expect(operations == ["clipboard-write", "clipboard-read"])
-        #expect(!clipboard.busy)
-    }
-
-    @Test
-    func clipboardFailureIsVisibleAndKeepsThePhoneClipboard() async {
-        let original = UIPasteboard.general.string
-        defer { UIPasteboard.general.string = original }
-        UIPasteboard.general.string = "keep this"
-        let clipboard = GuestClipboard(exchange: { _ in throw GuestSessionError.message("Not connected") })
-        await clipboard.guestToPhone()
-        #expect(clipboard.message == "Not connected")
-        #expect(UIPasteboard.general.string == "keep this")
-        #expect(!clipboard.busy)
-    }
-
     @Test
     func nativeSelectionCopiesPartOfALineAndMultipleLinesIntoAnIOSField() async throws {
         final class SelectionContainer: UIViewController {

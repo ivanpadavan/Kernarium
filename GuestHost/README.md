@@ -183,6 +183,10 @@ Kernarium passes none.
   beginning to its end, and the system pointer is hidden over the display
   alone. Leaving the front, a sheet taking the keys, the window losing key and
   the pointer leaving lift every key and button the guest was told is down.
+- A text display can receive an application's asynchronous paste handler.
+  Native Copy and Cut send the guest's editing shortcut; Paste sends its
+  shortcut only after the handler has delivered the system text. The
+  application owns clipboard transport and synchronization.
 - A file here depends only on the system frameworks and the runtime header. It
   names neither application's views, settings or product text; an application
   supplies those.

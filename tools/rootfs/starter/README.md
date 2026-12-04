@@ -39,8 +39,9 @@ base without rebuilding the kernel, IPA or boot base. Integrity-checked disks
 are available as Actions artifacts during guest tests; qualification requires
 real boot, login, persistence and shutdown checks with a prebuilt validation host.
 
-The guest session service accepts explicit clipboard transfers and serial TTY
-geometry over host-only virtio-vsock. Clipboard transfers do not send console
+The guest session service observes Wayland text selections, accepts conditional
+clipboard transfers and serial TTY geometry over host-only virtio-vsock.
+Clipboard transfers do not send console
 input. The Phosh image starts Squeekboard with its graphical user session and
 offers GNOME Console as its default terminal.
 Its display extension accepts mandatory pixel width and height, applies the
