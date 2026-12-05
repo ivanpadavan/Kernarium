@@ -409,15 +409,15 @@ Kernarium attaches:
   host's), and prints the ROTATE_AND_CROP settings that reach the cameras and
   the process's footprint when a capture session opens, closes and after each
   still. The Linux runtime keeps both entries and never calls back;
-- an Android-only hardware keyboard, mouse and pointer
+- a hardware keyboard, mouse and pointer
   ([the devices](../darwin/device/input/README.md)), the last Virtio devices,
   unplugged until the application plugs them (`set_input_connected`) and then
   fed with `send_keyboard_usage`, `send_pointer` and `send_mouse`; the guest's
   lock lights and pointer capture come back through
   `set_input_status_callback` (runtime API 33), and so does whether the guest
   has registered the keyboard and the pointer (runtime API 35), off again at a
-  guest restart and at the run's end. The Linux runtime keeps the entries and
-  answers `-ENODEV`. Kernarium itself uses none of them;
+  guest restart and at the run's end. Kernarium uses relative mouse input for
+  its external-display trackpad;
 - a Virtio-GPU Metal framebuffer; and
 - the guest's `ttyS0` stream mirrored to a terminal view.
 
@@ -427,10 +427,14 @@ Android's logical density on the kernel command line use that launch geometry.
 The touchscreen's absolute range is fixed at 0 through 32767 on both axes, and
 Kernarium maps the guest's visible rectangle in the view onto it.
 
-An external display connected by AirPlay or cable presents the same Debian
-desktop, while the phone keeps its touch and keyboard preview. UIKit's external
-scene supplies its pixel geometry; disconnecting restores the phone's current
-Point or Retina geometry. The image's session service applies the mode and
+An external display connected by AirPlay or cable presents the guest desktop,
+while the phone's graphical view becomes a relative mouse trackpad
+with tap to click and two-finger scrolling. The keyboard button still toggles
+text input into the guest, and the trackpad remains usable above the keyboard.
+The serial console remains a separate mode with its own keyboard. Mouse input
+uses Virtio-input and has no dependency on the guest's desktop session.
+UIKit's external scene supplies its pixel geometry; disconnecting restores the
+phone's current Point or Retina geometry. The image's session service applies the mode and
 confirms the compositor's actual resolution. A failed configuration appears in
 the phone interface with a retry action.
 

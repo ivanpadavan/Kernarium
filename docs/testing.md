@@ -396,6 +396,11 @@ the Simulator `HostVideoEncoderTests` skip and `HostGraphicsStackTests` states
 the software renderer's contract. `KernariumAutomation` is the iPad's
 automation host.
 
+`GuestTrackpadViewTests` checks relative mouse reports, fractional motion and
+scrolling, connection retries and releasing the mouse when its view leaves the
+window. `externalTrackpadKeepsTheKeyboardButtonAndConsole` checks keyboard focus
+and the console across external-display connection and disconnection.
+
 `kernarium-guest-session` checks Wayland clipboard revisions and bounded
 observation without a guest. Hosted `GuestClipboardTests` and
 `GuestDisplayTests` cover text synchronization races and native paste delivery.

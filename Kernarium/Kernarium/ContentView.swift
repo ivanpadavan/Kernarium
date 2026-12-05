@@ -49,9 +49,9 @@ struct ContentView: View {
                     EmulatorLauncher.shared.start(view: view, geometry: geometry)
                     externalDisplay.phoneDidLayout(view)
                 }
-                .opacity(guestViewMode == .framebuffer ? 1 : 0)
-                .allowsHitTesting(guestViewMode == .framebuffer)
-                .accessibilityHidden(guestViewMode != .framebuffer)
+                .opacity(guestViewMode == .framebuffer && !trackpadVisible ? 1 : 0)
+                .allowsHitTesting(guestViewMode == .framebuffer && !trackpadVisible)
+                .accessibilityHidden(guestViewMode != .framebuffer || trackpadVisible)
                 .accessibilityIdentifier("framebufferView")
 
                 SerialConsoleView(
@@ -61,6 +61,10 @@ struct ContentView: View {
                     .opacity(guestViewMode == .serialConsole ? 1 : 0)
                     .allowsHitTesting(guestViewMode == .serialConsole)
                     .accessibilityHidden(guestViewMode != .serialConsole)
+
+                if trackpadVisible {
+                    GuestTrackpadView(isActive: trackpadInputActive)
+                }
 
                 if launcher.jitPreparing {
                     ProgressView("Preparing JIT…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12))
@@ -237,6 +241,15 @@ struct ContentView: View {
         }
     }
 
+    private var trackpadVisible: Bool {
+        guestViewMode == .framebuffer && externalDisplay.external != nil
+    }
+
+    private var trackpadInputActive: Bool {
+        trackpadVisible && scenePhase == .active && launcher.phase == .running &&
+            !launcher.restarting && spacePause.pause == nil && !settingsPresented
+    }
+
     @ViewBuilder
     private var floatingButtons: some View {
         GlassEffectContainer(spacing: FloatingControlMetrics.spacing) {
@@ -257,10 +270,12 @@ struct ContentView: View {
 
     private var displayModeButton: some View {
         floatingIconButton(
-            systemName: guestViewMode == .framebuffer ? "terminal" : "display",
+            systemName: guestViewMode == .framebuffer
+                ? "terminal"
+                : (externalDisplay.external == nil ? "display" : "rectangle.and.hand.point.up.left"),
             accessibilityLabel: guestViewMode == .framebuffer
                 ? "Show serial console"
-                : "Show framebuffer",
+                : (externalDisplay.external == nil ? "Show framebuffer" : "Show trackpad"),
             identifier: "displayModeButton",
             action: toggleGuestViewMode
         )

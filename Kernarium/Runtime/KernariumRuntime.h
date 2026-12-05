@@ -1009,7 +1009,7 @@ typedef void (*kernarium_runtime_set_location_receiver_callback_function)(
 typedef int (*kernarium_runtime_report_location_function)(
     const kernarium_runtime_location_fix* fix);
 
-/* The hardware keyboard, mouse and pointer of an Android guest
+/* The hardware keyboard, mouse and pointer of a Linux or Android guest
  * (darwin/device/input/README.md). The guest has the three devices from boot,
  * unplugged: it sees no keyboard, mouse or cursor until the application plugs
  * them, and unplugging takes them away again with every key and button
@@ -1025,9 +1025,8 @@ typedef int (*kernarium_runtime_report_location_function)(
  * lacks the hot-plug topic never registers them: a plug changes nothing of
  * what it sees, and input sent to them is dropped. An application that takes
  * something from the guest for a device, such as the system pointer's clicks
- * for the mouse, does so only while that device is registered. The Linux
- * runtime keeps the entries and answers -ENODEV, as does a runtime with no
- * guest running.
+ * for the mouse, does so only while that device is registered. A runtime with
+ * no guest running answers -ENODEV.
  *
  * Input for a device that is not plugged, or a key the keyboard has no code
  * for, is dropped and returns 0, and input sent between two boots returns
