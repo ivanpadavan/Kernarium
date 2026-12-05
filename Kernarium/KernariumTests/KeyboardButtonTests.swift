@@ -91,6 +91,40 @@ extension SerialConsoleTests {
         try await restore(app)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func externalTrackpadKeepsTheKeyboardButtonAndConsole() async throws {
+        let app = try application()
+        try await restore(app)
+        let display = GuestExternalDisplay.shared
+        let previous = display.external
+        defer { display.setExternal(previous) }
+        display.setExternal(GuestDisplayRequest(width: 1280, height: 720))
+        do {
+            #expect(try await eventually { app.element("guestTrackpad") != nil })
+            try app.press("keyboardButton")
+            #expect(try await eventually {
+                app.firstResponders.count == 1 && app.firstResponders[0] is TextGuestMetalView
+            })
+            #expect(app.label(of: "keyboardButton") == "Hide keyboard")
+            try app.press("keyboardButton")
+            #expect(try await eventually { app.firstResponders.isEmpty })
+            try app.press("displayModeButton")
+            #expect(try await eventually { app.label(of: "displayModeButton") == "Show trackpad" })
+            try app.press("keyboardButton")
+            #expect(try await eventually { app.terminal.isFirstResponder })
+            try app.press("displayModeButton")
+            #expect(try await eventually { app.firstResponders.isEmpty })
+            #expect(try await eventually { app.element("guestTrackpad") != nil })
+            display.setExternal(nil)
+            #expect(try await eventually { app.element("guestTrackpad") == nil })
+            try await restore(app)
+        } catch {
+            display.setExternal(previous)
+            try? await restore(app)
+            throw error
+        }
+    }
+
     fileprivate func pressTheKeyboardButton(in app: Application) async throws {
         var responders = ""
         func focused(_ view: UIView?) -> Bool {

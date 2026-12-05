@@ -42,7 +42,7 @@ enum GuestScreenFacts {
 }
 
 /// Owns external presentation, while the original Metal view remains the
-/// runtime's surface and the phone's touch/keyboard preview.
+/// runtime's surface and the phone's text input destination.
 @MainActor
 final class GuestExternalDisplay: ObservableObject {
     static let shared = GuestExternalDisplay()
